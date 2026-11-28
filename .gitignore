@@ -1,68 +1,39 @@
-# Prerequisites
-*.d
+# Secrets & Environment Variables (JANGAN sampai ter-commit!)
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+secrets.json
+config.local.*
 
-# Compiled Object files
-*.slo
-*.lo
+# Python (Linux MPU)
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+
+# Arduino / C++ Build Artifacts (MCU)
+build/
+*.elf
+*.bin
+*.hex
 *.o
-*.obj
+*.d
+*.map
 
-# Precompiled Headers
-*.gch
-*.pch
+# Web UI / Node (jika pakai frontend JS)
+node_modules/
+dist/
+.next/
 
-# Linker files
-*.ilk
-
-# Debugger Files
-*.pdb
-
-# Compiled Dynamic libraries
-*.so
-*.dylib
-*.dll
-*.so.*
-
-# Fortran module files
-*.mod
-*.smod
-
-# Compiled Static libraries
-*.lai
-*.la
-*.a
-*.lib
-
-# Executables
-*.exe
-*.out
-*.app
-
-# Build directories
-[Bb]uild/
-[Bb]uild-*/
-cmake-build-*/
-
-# CMake generated files
-CMakeFiles/
-CMakeCache.txt
-cmake_install.cmake
-Makefile
-install_manifest.txt
-compile_commands.json
-
-# Temporary files
-*.tmp
+# Logs, IDE & OS
 *.log
-*.bak
-*.swp
-
-# vcpkg
-vcpkg_installed/
-
-# debug information files
-*.dwo
-
-# test output & cache
-Testing/
-.cache/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
