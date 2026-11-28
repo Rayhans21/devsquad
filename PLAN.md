@@ -37,3 +37,53 @@
 - [ ] `.gitignore` aktif; `GEMINI_API_KEY` hanya disimpan di `.env` (jangan pernah di-commit!).
 - [ ] `README.md` mencantumkan teknologi & penggunaan AI (Gemini API + AI coding tools).
 - [ ] Submit final ke MLH sebelum **16:00 WIB** (lengkapi nama proyek final, deskripsi, teknologi, dan screenshot).
+
+---
+
+## Rancangan Proyek Terpilih: Terminal Presensi, Bahan Sidang & Evaluasi DKD Riau
+
+Sistem presensi *offline-first*, distribusi otomatis bahan sidang dari storage **32GB eMMC** UNO Q, serta rekap notulen & tanya-jawab aturan berbasis **Google Gemini API** untuk **Sidang Paripurna Daerah (Sidparida) DKD Gerakan Pramuka Riau** (tanpa modul RFID/sensor/aktuator tambahan).
+
+### 1. Arsitektur Dual-Brain (Arduino UNO Q)
+
+- **Sisi MCU (`sketch/sketch.ino` — STM32):**
+  - Menerima status dari Python via `Bridge.provide("show_status", ...)` untuk mengendalikan **8×13 LED Matrix** dan **onboard RGB LED**:
+    - `"OK"` → Ikon centang (`✓`) / kode DKC + RGB **Hijau**.
+    - `"DUP"` → Tanda `=` + RGB **Kuning**.
+    - `"ERR"` → Ikon `X` + RGB **Merah**.
+    - *Standby* → Teks berjalan `"DKD RIAU"` / counter hadir + RGB **Biru**.
+  - Memanfaatkan **onboard push button** untuk mengganti mode tampilan LED Matrix (Counter Kehadiran ↔ Status Kuorum).
+- **Sisi Linux MPU (`python/main.py` — Debian):**
+  - **SQLite (`dkd_riau.db`):** Menyimpan tabel `delegates` (12 DKC Kab/Kota se-Riau), `activities`, `attendance`, dan `meeting_notes`.
+  - **Storage 32GB eMMC (`python/materials/`):** Menyimpan paket bahan Sidparida (PDF/ZIP) yang **otomatis ter-download** ke HP peserta saat *check-in* via Web UI/QR berhasil (disertai tombol unduh manual cadangan).
+  - **Web UI Lokal (FastAPI/Flask):** Dashboard rekap kehadiran 12 DKC, status kuorum, form *check-in* QR/manual (memicu `Bridge.call("show_status", ...)`), input catatan rapat, dan antarmuka AI.
+  - **Google Gemini API (`google-genai`, model `gemini-2.5-flash`):**
+    - `POST /api/generate-minutes`: Mengolah rekap kehadiran SQLite + catatan sidang menjadi draf notulen & evaluasi resmi DKD Riau.
+    - `POST /api/ask-rules`: Tanya-jawab interaktif isi bahan sidang & aturan AD/ART / PP Dewan Kerja (`python/docs/aturan_dk.txt`).
+
+### 2. Struktur Proyek
+
+```text
+devsquad/
+├── sketch/
+│   └── sketch.ino          # Kontrol LED Matrix 8x13, onboard RGB LED, push button & Bridge
+├── python/
+│   ├── main.py             # Bridge listener + FastAPI/Flask + SQLite + Auto-Download + Gemini API
+│   ├── db.py               # Skema & query SQLite (delegates, activities, attendance, notes)
+│   ├── materials/          # Bahan Sidparida di 32GB eMMC (auto-download saat check-in)
+│   ├── docs/
+│   │   └── aturan_dk.txt   # Ringkasan AD/ART & PP Dewan Kerja untuk konteks Gemini
+│   └── templates/
+│       └── index.html      # Dashboard DKC se-Riau, check-in + auto-download, catatan & chat Gemini
+├── requirements.txt
+├── .env                    # GEMINI_API_KEY=... (JANGAN di-commit)
+└── .gitignore              # Pastikan .env dan *.db diabaikan
+```
+
+### 3. Langkah Implementasi Cepat (Target < 16:00 WIB)
+
+1. **Setup Repo & Environment:** Pastikan `.gitignore` mengecualikan `.env` dan `*.db`; siapkan `requirements.txt` (`fastapi`, `uvicorn`, `google-genai`, `python-dotenv`).
+2. **Database & Bahan Sidang (`db.py` & `materials/`):** Buat skema 4 tabel SQLite + *seed* data dummy 12 DKC Kab/Kota se-Riau dan masukkan file bahan sidang ke `python/materials/`.
+3. **Kode MCU (`sketch.ino`):** Implementasikan `Arduino_RouterBridge.h`, `ArduinoGraphics.h`, `Arduino_LED_Matrix.h`, tombol bawaan, dan fungsi `show_status`.
+4. **Backend & Gemini (`main.py`):** Hubungkan Bridge, endpoint `/api/checkin` (auto-trigger download + LED Matrix), `/api/summary`, `/api/notes`, `/api/generate-minutes`, dan `/api/ask-rules`.
+5. **Web UI & Demo (`index.html`):** Buat dashboard responsif, uji alur *check-in* → LED Matrix menyala → bahan Sidparida otomatis ter-download → generate notulen AI, lalu ambil screenshot untuk submission MLH.

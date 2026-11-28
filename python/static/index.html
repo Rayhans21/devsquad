@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KPDK Terminal — DKD Riau 2027</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --dup: #eab308;
+      --err: #ef4444;
+      --ai: #a855f7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 12px 14px 40px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 14px;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      margin-bottom: 12px;
+    }
+    .title h1 {
+      margin: 0;
+      font-size: 1.1rem;
+    }
+    .title p {
+      margin: 2px 0 0;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .badges {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      background: #334155;
+      color: var(--text);
+    }
+    .badge.online { background: rgba(34, 197, 94, 0.2); color: #86efac; border: 1px solid #22c55e; }
+    .badge.offline { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid #ef4444; }
+    .badge.fallback { background: rgba(234, 179, 8, 0.2); color: #fde047; border: 1px solid #eab308; }
+
+    .led-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .led-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .rgb-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .rgb-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: inline-block;
+      border: 1px solid rgba(255,255,255,0.4);
+    }
+    .led-grid {
+      display: grid;
+      grid-template-columns: repeat(13, 1fr);
+      gap: 4px;
+      background: #020617;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid #1e293b;
+    }
+    .led-cell {
+      aspect-ratio: 1 / 1;
+      border-radius: 3px;
+      background: #1e293b;
+      transition: background 0.12s ease;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .tab-btn {
+      padding: 9px 6px;
+      border-radius: 10px;
+      border: 1px solid var(--card-border);
+      background: var(--card);
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+    }
+    .panel {
+      display: none;
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .panel.active { display: block; }
+
+    label {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin: 10px 0 4px;
+    }
+    select, input, textarea {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid var(--card-border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    button.primary {
+      width: 100%;
+      margin-top: 12px;
+      padding: 11px;
+      border-radius: 9px;
+      border: none;
+      background: var(--accent);
+      color: #0f172a;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    button.primary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .download-btn {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 9px 14px;
+      border-radius: 8px;
+      background: var(--ok);
+      color: #052e16;
+      font-weight: 700;
+      text-decoration: none;
+      font-size: 0.88rem;
+    }
+    .alert {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      border: 1px solid var(--card-border);
+      background: #0f172a;
+    }
+    .alert.OK { border-color: var(--ok); color: #86efac; }
+    .alert.DUP { border-color: var(--dup); color: #fde047; }
+    .alert.ERR { border-color: var(--err); color: #fca5a5; }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      background: #0f172a;
+      border-radius: 8px;
+      margin: 10px 0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+      margin-top: 8px;
+    }
+    th, td {
+      text-align: left;
+      padding: 7px 6px;
+      border-bottom: 1px solid var(--card-border);
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .ai-box {
+      margin-top: 12px;
+      padding: 12px;
+      background: #0f172a;
+      border: 1px solid var(--card-border);
+      border-radius: 8px;
+      font-size: 0.88rem;
+    }
+    .ai-box h3 { margin: 8px 0 4px; font-size: 0.9rem; color: var(--accent); }
+    .ai-box ul { margin: 4px 0 8px 18px; padding: 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title">
+        <h1 id="eventTitle">KPDK Terminal</h1>
+        <p>Presensi, Bahan Sesi &amp; Evaluasi Harian (Data Simulasi)</p>
+      </div>
+      <div class="badges">
+        <span id="onlineBadge" class="badge offline">Memeriksa...</span>
+        <span id="hwBadge" class="badge">mode: -</span>
+      </div>
+    </header>
+
+    <section class="led-card">
+      <div class="led-header">
+        <span>LED Matrix Virtual 8×13 (<span id="ledMode">-</span>)</span>
+        <span class="rgb-pill">
+          <span id="rgbDot" class="rgb-dot"></span>
+          <span id="rgbLabel">-</span>
+        </span>
+      </div>
+      <div id="ledGrid" class="led-grid"></div>
+    </section>
+
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="checkin">Check-in</button>
+      <button class="tab-btn" data-tab="dashboard">Dashboard</button>
+      <button class="tab-btn" data-tab="minutes">Rekap AI</button>
+      <button class="tab-btn" data-tab="ask">Tanya Materi</button>
+    </nav>
+
+    <!-- Tab 1: Check-in -->
+    <section id="tab-checkin" class="panel active">
+      <label for="checkinSesi">Pilih Sesi</label>
+      <select id="checkinSesi"></select>
+
+      <label for="checkinPeserta">Pilih Peserta (12 Kab/Kota Riau)</label>
+      <select id="checkinPeserta"></select>
+
+      <button id="btnCheckin" class="primary">Check-in Sekarang</button>
+      <div id="checkinResult"></div>
+    </section>
+
+    <!-- Tab 2: Dashboard -->
+    <section id="tab-dashboard" class="panel">
+      <label for="dashSesi">Sesi Ditampilkan</label>
+      <select id="dashSesi"></select>
+
+      <div class="stat-row">
+        <div>
+          <strong id="dashCount">0 / 12</strong> hadir (<span id="dashPct">0%</span>)
+          <div id="dashThreshold" style="font-size:0.78rem;color:var(--muted);"></div>
+        </div>
+        <span id="dashBadge" class="badge">-</span>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Peserta</th>
+            <th>Kab/Kota</th>
+            <th>Status</th>
+            <th>Waktu (WIB)</th>
+          </tr>
+        </thead>
+        <tbody id="dashTableBody"></tbody>
+      </table>
+    </section>
+
+    <!-- Tab 3: Rekap AI -->
+    <section id="tab-minutes" class="panel">
+      <label for="aiSesi">Sesi untuk Rekap &amp; Evaluasi</label>
+      <select id="aiSesi"></select>
+
+      <label for="aiCatatan">Catatan Panitia (opsional)</label>
+      <textarea id="aiCatatan" rows="3" placeholder="Contoh: Diskusi komisi berjalan aktif, 2 DKC menyusul..."></textarea>
+
+      <button id="btnMinutes" class="primary">Buat Rekap &amp; Evaluasi AI</button>
+      <div id="minutesResult"></div>
+    </section>
+
+    <!-- Tab 4: Tanya Materi -->
+    <section id="tab-ask" class="panel">
+      <label for="askInput">Pertanyaan Seputar Materi KPDK</label>
+      <input id="askInput" type="text" placeholder="Contoh: Apa fungsi Dewan Kerja menurut materi?" />
+      <button id="btnAsk" class="primary">Tanyakan</button>
+      <div id="askResult"></div>
+    </section>
+  </div>
+
+  <script>
+    const ledGrid = document.getElementById("ledGrid");
+    for (let i = 0; i < 104; i++) {
+      const cell = document.createElement("div");
+      cell.className = "led-cell";
+      ledGrid.appendChild(cell);
+    }
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
+        if (btn.dataset.tab === "dashboard") loadSummary();
+      });
+    });
+
+    async function fetchJSON(url, options = {}) {
+      const res = await fetch(url, options);
+      return res.json();
+    }
+
+    async function pollHealth() {
+      try {
+        const h = await fetchJSON("/api/health");
+        const badge = document.getElementById("onlineBadge");
+        badge.textContent = h.online ? "Online (Gemini Siap)" : "Offline (Mode Cadangan)";
+        badge.className = `badge ${h.online ? "online" : "offline"}`;
+        document.getElementById("hwBadge").textContent = `hw: ${h.hardware_mode} | ${h.selected_model}`;
+      } catch (_) {}
+    }
+
+    async function pollLed() {
+      try {
+        const led = await fetchJSON("/api/led");
+        document.getElementById("ledMode").textContent = led.mode;
+        document.getElementById("rgbLabel").textContent = led.color;
+        const [r, g, b] = led.rgb || [0, 80, 255];
+        document.getElementById("rgbDot").style.background = `rgb(${r},${g},${b})`;
+        const cells = ledGrid.children;
+        for (let i = 0; i < 104; i++) {
+          const v = (led.frame && led.frame[i]) || 0;
+          cells[i].style.background = v > 0 ? `rgba(${r}, ${g}, ${b}, ${Math.max(0.35, v / 255)})` : "#1e293b";
+        }
+      } catch (_) {}
+    }
+
+    function renderMinutes(container, data, fallback, message) {
+      if (!data) return;
+      const badge = fallback ? `<span class="badge fallback">Mode cadangan</span>` : `<span class="badge online">Gemini AI</span>`;
+      const msgHtml = message ? `<p style="color:#fde047;margin:6px 0;">${message}</p>` : "";
+      const keputusan = (data.keputusan || []).map((k) => `<li>${k}</li>`).join("");
+      const tindak = (data.tindak_lanjut || [])
+        .map((t) => `<li><strong>${t.tugas}</strong> — ${t.penanggung_jawab}${t.tenggat ? ` (${t.tenggat})` : ""}</li>`)
+        .join("");
+
+      container.innerHTML = `
+        <div class="ai-box">
+          ${badge}
+          ${msgHtml}
+          <h3>Ringkasan</h3>
+          <p>${data.ringkasan || "-"}</p>
+          <h3>Keputusan</h3>
+          <ul>${keputusan || "<li>-</li>"}</ul>
+          <h3>Tindak Lanjut</h3>
+          <ul>${tindak || "<li>-</li>"}</ul>
+          <h3>Evaluasi</h3>
+          <p>${data.evaluasi || "-"}</p>
+          <h3>Pesan Singkat</h3>
+          <p>${data.pesan_singkat || "-"}</p>
+        </div>
+      `;
+    }
+
+    function renderAsk(container, data, fallback, message) {
+      if (!data) return;
+      const badge = fallback ? `<span class="badge fallback">Mode cadangan</span>` : `<span class="badge online">Gemini AI</span>`;
+      const msgHtml = message ? `<p style="color:#fde047;margin:6px 0;">${message}</p>` : "";
+      const refs = (data.bagian_dirujuk || []).map((r) => `<span class="badge">${r}</span>`).join(" ");
+      container.innerHTML = `
+        <div class="ai-box">
+          ${badge}
+          ${msgHtml}
+          <h3>Jawaban</h3>
+          <p>${data.jawaban || "-"}</p>
+          <h3>Bagian Dirujuk</h3>
+          <div>${refs || "-"}</div>
+        </div>
+      `;
+    }
+
+    async function loadBootstrap() {
+      const data = await fetchJSON("/api/bootstrap");
+      document.getElementById("eventTitle").textContent = data.event_name || "KPDK Terminal";
+
+      const sesiOpts = (data.sesi || [])
+        .map((s) => `<option value="${s.id}">${s.nama}</option>`)
+        .join("");
+      ["checkinSesi", "dashSesi", "aiSesi"].forEach((id) => {
+        document.getElementById(id).innerHTML = sesiOpts;
+      });
+
+      document.getElementById("checkinPeserta").innerHTML = (data.peserta || [])
+        .map((p) => `<option value="${p.id}">${p.nama} — ${p.kab_kota}</option>`)
+        .join("");
+
+      if (data.cached_minutes) {
+        renderMinutes(
+          document.getElementById("minutesResult"),
+          data.cached_minutes.data,
+          data.cached_minutes.fallback,
+          `Hasil tersimpan (${data.cached_minutes.waktu_wib})`
+        );
+      }
+      if (data.cached_ask) {
+        renderAsk(
+          document.getElementById("askResult"),
+          data.cached_ask.data,
+          data.cached_ask.fallback,
+          `Hasil tersimpan (${data.cached_ask.waktu_wib})`
+        );
+      }
+      await loadSummary();
+    }
+
+    async function loadSummary() {
+      const sesiId = document.getElementById("dashSesi").value || 1;
+      const s = await fetchJSON(`/api/summary?sesi_id=${sesiId}`);
+      document.getElementById("dashCount").textContent = `${s.hadir} / ${s.total}`;
+      document.getElementById("dashPct").textContent = `${s.persen}%`;
+      document.getElementById("dashThreshold").textContent = s.ambang_label;
+      const badge = document.getElementById("dashBadge");
+      badge.textContent = s.tercapai ? "Ambang Tercapai" : "Belum Tercapai";
+      badge.className = `badge ${s.tercapai ? "online" : "fallback"}`;
+
+      document.getElementById("dashTableBody").innerHTML = (s.per_kab_kota || [])
+        .map(
+          (row) => `
+          <tr>
+            <td>${row.nama}</td>
+            <td>${row.kab_kota}</td>
+            <td>${row.hadir ? "✅ Hadir" : "⏳ Belum"}</td>
+            <td>${row.waktu_wib || "-"}</td>
+          </tr>`
+        )
+        .join("");
+    }
+
+    document.getElementById("dashSesi").addEventListener("change", loadSummary);
+
+    document.getElementById("btnCheckin").addEventListener("click", async () => {
+      const pesertaId = Number(document.getElementById("checkinPeserta").value);
+      const sesiId = Number(document.getElementById("checkinSesi").value);
+      const res = await fetchJSON("/api/checkin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ peserta_id: pesertaId, sesi_id: sesiId }),
+      });
+
+      const box = document.getElementById("checkinResult");
+      const dlHtml =
+        res.download_url && (res.status === "OK" || res.status === "DUP")
+          ? `<div><a class="download-btn" href="${res.download_url}" download>Unduh bahan (${res.materi_file})</a></div>`
+          : "";
+      box.innerHTML = `
+        <div class="alert ${res.status}">
+          <strong>[${res.status}]</strong> ${res.message}
+          ${res.waktu_wib ? `<div style="font-size:0.8rem;margin-top:4px;">Waktu: ${res.waktu_wib}</div>` : ""}
+          ${dlHtml}
+        </div>
+      `;
+      pollLed();
+      loadSummary();
+    });
+
+    document.getElementById("btnMinutes").addEventListener("click", async () => {
+      const btn = document.getElementById("btnMinutes");
+      btn.disabled = true;
+      btn.textContent = "Memproses...";
+      try {
+        const res = await fetchJSON("/api/generate-minutes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sesi_id: Number(document.getElementById("aiSesi").value),
+            catatan: document.getElementById("aiCatatan").value,
+          }),
+        });
+        renderMinutes(document.getElementById("minutesResult"), res.hasil, res.fallback, res.message);
+        pollLed();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Buat Rekap & Evaluasi AI";
+      }
+    });
+
+    document.getElementById("btnAsk").addEventListener("click", async () => {
+      const btn = document.getElementById("btnAsk");
+      btn.disabled = true;
+      btn.textContent = "Mencari...";
+      try {
+        const res = await fetchJSON("/api/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pertanyaan: document.getElementById("askInput").value }),
+        });
+        renderAsk(document.getElementById("askResult"), res.hasil, res.fallback, res.message);
+        pollLed();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Tanyakan";
+      }
+    });
+
+    loadBootstrap();
+    pollHealth();
+    pollLed();
+    setInterval(pollHealth, 10000);
+    setInterval(pollLed, 800);
+  </script>
+</body>
+</html>
