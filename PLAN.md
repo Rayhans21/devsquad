@@ -57,7 +57,7 @@ Sistem presensi *offline-first*, distribusi otomatis bahan sidang dari storage *
   - **SQLite (`dkd_riau.db`):** Menyimpan tabel `delegates` (12 DKC Kab/Kota se-Riau), `activities`, `attendance`, dan `meeting_notes`.
   - **Storage 32GB eMMC (`python/materials/`):** Menyimpan paket bahan Sidparida (PDF/ZIP) yang **otomatis ter-download** ke HP peserta saat *check-in* via Web UI/QR berhasil (disertai tombol unduh manual cadangan).
   - **Web UI Lokal (FastAPI/Flask):** Dashboard rekap kehadiran 12 DKC, status kuorum, form *check-in* QR/manual (memicu `Bridge.call("show_status", ...)`), input catatan rapat, dan antarmuka AI.
-  - **Google Gemini API (`google-genai`, model `gemini-2.5-flash`):**
+  - **Google Gemini API (`google-genai`, model `gemini-3.8-flash`):**
     - `POST /api/generate-minutes`: Mengolah rekap kehadiran SQLite + catatan sidang menjadi draf notulen & evaluasi resmi DKD Riau.
     - `POST /api/ask-rules`: Tanya-jawab interaktif isi bahan sidang & aturan AD/ART / PP Dewan Kerja (`python/docs/aturan_dk.txt`).
 

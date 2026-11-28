@@ -12,17 +12,17 @@ BASE_DIR = Path(__file__).resolve().parent
 DEFAULT_DB_PATH = BASE_DIR / "kpdk_riau.db"
 
 RIAU_DISTRICTS = [
-    "Pekanbaru",
-    "Dumai",
-    "Kampar",
-    "Rokan Hulu",
-    "Rokan Hilir",
-    "Siak",
-    "Pelalawan",
     "Indragiri Hulu",
     "Indragiri Hilir",
+    "Kampar",
     "Bengkalis",
+    "Dumai",
+    "Pekanbaru",
     "Kuantan Singingi",
+    "Rokan Hulu",
+    "Siak",
+    "Rokan Hilir",
+    "Pelalawan",
     "Kepulauan Meranti",
 ]
 
@@ -95,6 +95,11 @@ def init_db() -> None:
                 FOREIGN KEY(sesi_id) REFERENCES sesi(id)
             );
 
+            CREATE TABLE IF NOT EXISTS pengaturan (
+                kunci TEXT PRIMARY KEY,
+                nilai TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS hasil_ai (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 sesi_id INTEGER,
@@ -109,13 +114,8 @@ def init_db() -> None:
 
         count_peserta = conn.execute("SELECT COUNT(*) FROM peserta").fetchone()[0]
         if count_peserta == 0:
-            conn.executemany(
-                "INSERT INTO peserta (id, nama, kab_kota) VALUES (?, ?, ?)",
-                [
-                    (idx, f"Peserta {idx:02d}", district)
-                    for idx, district in enumerate(RIAU_DISTRICTS, start=1)
-                ],
-            )
+            # Start with empty peserta table; participants register via Nama + Asal Cabang on check-in
+            pass
 
         count_sesi = conn.execute("SELECT COUNT(*) FROM sesi").fetchone()[0]
         if count_sesi == 0:
@@ -161,6 +161,34 @@ def get_sesi(sesi_id: int) -> Optional[dict[str, Any]]:
         return dict(row) if row else None
 
 
+def count_unique_branches_present() -> int:
+    """Count distinct RIAU_DISTRICTS branches with at least one check-in across all sessions."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT DISTINCT p.kab_kota FROM presensi pr JOIN peserta p ON p.id = pr.peserta_id"
+        ).fetchall()
+        return sum(1 for r in rows if r["kab_kota"] in RIAU_DISTRICTS)
+
+
+def get_or_create_peserta(nama: str, kab_kota: str) -> dict[str, Any]:
+    """Find participant by (case-insensitive nama, kab_kota) or create a new row."""
+    clean_nama = nama.strip()
+    clean_cabang = kab_kota.strip()
+    with get_connection() as conn:
+        row = conn.execute(
+            "SELECT id, nama, kab_kota FROM peserta WHERE LOWER(nama) = LOWER(?) AND kab_kota = ?",
+            (clean_nama, clean_cabang),
+        ).fetchone()
+        if row:
+            return dict(row)
+        cur = conn.execute(
+            "INSERT INTO peserta (nama, kab_kota) VALUES (?, ?)",
+            (clean_nama, clean_cabang),
+        )
+        conn.commit()
+        return {"id": cur.lastrowid, "nama": clean_nama, "kab_kota": clean_cabang}
+
+
 def record_presensi(peserta_id: int, sesi_id: int) -> tuple[str, Optional[str]]:
     """Insert attendance record. Returns ('OK'|'DUP', waktu_utc)."""
     now_utc = utc_now_iso()
@@ -180,38 +208,47 @@ def record_presensi(peserta_id: int, sesi_id: int) -> tuple[str, Optional[str]]:
 
 
 def get_summary_data(sesi_id: int) -> dict[str, Any]:
-    """Return attendance summary and per-district breakdown for a session."""
+    """Return attendance summary across the 12 Riau branches for a session."""
     with get_connection() as conn:
-        total_peserta = conn.execute("SELECT COUNT(*) FROM peserta").fetchone()[0]
         rows = conn.execute(
             """
             SELECT p.id AS peserta_id, p.nama, p.kab_kota, pr.waktu_utc
-            FROM peserta p
-            LEFT JOIN presensi pr
-              ON p.id = pr.peserta_id AND pr.sesi_id = ?
-            ORDER BY p.id
+            FROM presensi pr
+            JOIN peserta p ON p.id = pr.peserta_id
+            WHERE pr.sesi_id = ?
+            ORDER BY pr.id ASC
             """,
             (sesi_id,),
         ).fetchall()
 
-        per_kab_kota = []
-        hadir = 0
+        by_branch: dict[str, list[sqlite3.Row]] = {d: [] for d in RIAU_DISTRICTS}
         for r in rows:
-            is_present = r["waktu_utc"] is not None
+            if r["kab_kota"] in by_branch:
+                by_branch[r["kab_kota"]].append(r)
+
+        per_kab_kota = []
+        hadir_cabang = 0
+        for idx, district in enumerate(RIAU_DISTRICTS, start=1):
+            branch_rows = by_branch[district]
+            is_present = len(branch_rows) > 0
             if is_present:
-                hadir += 1
+                hadir_cabang += 1
+            names = ", ".join(r["nama"] for r in branch_rows) if is_present else "-"
+            latest_wib = format_wib(branch_rows[-1]["waktu_utc"]) if is_present else None
             per_kab_kota.append(
                 {
-                    "peserta_id": r["peserta_id"],
-                    "nama": r["nama"],
-                    "kab_kota": r["kab_kota"],
+                    "no": idx,
+                    "nama": names,
+                    "kab_kota": district,
                     "hadir": is_present,
-                    "waktu_wib": format_wib(r["waktu_utc"]) if is_present else None,
+                    "jumlah_peserta": len(branch_rows),
+                    "waktu_wib": latest_wib,
                 }
             )
         return {
-            "total": total_peserta,
-            "hadir": hadir,
+            "total": len(RIAU_DISTRICTS),
+            "hadir": hadir_cabang,
+            "total_checkins": len(rows),
             "per_kab_kota": per_kab_kota,
         }
 
@@ -298,3 +335,129 @@ def get_latest_hasil_ai(jenis: str, sesi_id: Optional[int] = None) -> Optional[d
             "fallback": bool(row["fallback"]),
             "waktu_wib": format_wib(row["created_at_utc"]),
         }
+
+
+def update_sesi_material(sesi_id: int, materi_file: str) -> bool:
+    """Update the downloadable material filename for a session."""
+    with get_connection() as conn:
+        cur = conn.execute(
+            "UPDATE sesi SET materi_file = ? WHERE id = ?",
+            (materi_file, sesi_id),
+        )
+        conn.commit()
+        return cur.rowcount > 0
+
+
+def dump_all_tables() -> dict[str, list[dict[str, Any]]]:
+    """Return all SQLite tables formatted for the Database UI tab."""
+    with get_connection() as conn:
+        peserta_rows = [
+            dict(r)
+            for r in conn.execute("SELECT id, nama, kab_kota FROM peserta ORDER BY id").fetchall()
+        ]
+        sesi_rows = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT id, nama, materi_file, urutan FROM sesi ORDER BY urutan"
+            ).fetchall()
+        ]
+        presensi_rows = [
+            {
+                "id": r["id"],
+                "peserta": f"{r['nama']} ({r['kab_kota']})",
+                "sesi": r["sesi_nama"],
+                "waktu_wib": format_wib(r["waktu_utc"]),
+            }
+            for r in conn.execute(
+                """
+                SELECT pr.id, p.nama, p.kab_kota, s.nama AS sesi_nama, pr.waktu_utc
+                FROM presensi pr
+                JOIN peserta p ON p.id = pr.peserta_id
+                JOIN sesi s ON s.id = pr.sesi_id
+                ORDER BY pr.id DESC
+                """
+            ).fetchall()
+        ]
+        catatan_rows = [
+            {
+                "id": r["id"],
+                "sesi_id": r["sesi_id"],
+                "isi": r["isi"],
+                "waktu_wib": format_wib(r["created_at_utc"]),
+            }
+            for r in conn.execute(
+                "SELECT id, sesi_id, isi, created_at_utc FROM catatan ORDER BY id DESC"
+            ).fetchall()
+        ]
+        hasil_ai_rows = [
+            {
+                "id": r["id"],
+                "sesi_id": r["sesi_id"],
+                "jenis": r["jenis"],
+                "prompt_ringkas": r["prompt_ringkas"],
+                "fallback": bool(r["fallback"]),
+                "waktu_wib": format_wib(r["created_at_utc"]),
+            }
+            for r in conn.execute(
+                """
+                SELECT id, sesi_id, jenis, prompt_ringkas, fallback, created_at_utc
+                FROM hasil_ai
+                ORDER BY id DESC
+                LIMIT 20
+                """
+            ).fetchall()
+        ]
+        return {
+            "peserta": peserta_rows,
+            "sesi": sesi_rows,
+            "presensi": presensi_rows,
+            "catatan": catatan_rows,
+            "hasil_ai": hasil_ai_rows,
+        }
+
+
+DELETABLE_TABLES = ("presensi", "peserta", "catatan", "hasil_ai")
+
+
+def delete_row(table: str, row_id: int) -> int:
+    """Delete one row from a whitelisted table. Deleting a peserta also removes their presensi."""
+    if table not in DELETABLE_TABLES:
+        raise ValueError("Tabel tidak boleh dihapus.")
+    with get_connection() as conn:
+        if table == "peserta":
+            conn.execute("DELETE FROM presensi WHERE peserta_id = ?", (row_id,))
+        cur = conn.execute(f"DELETE FROM {table} WHERE id = ?", (row_id,))  # table is whitelisted above
+        conn.commit()
+        return cur.rowcount
+
+
+def reset_data(scope: str) -> dict[str, int]:
+    """Clear data. 'presensi' clears attendance only; 'all' clears every data table except sesi."""
+    if scope == "presensi":
+        tables = ["presensi"]
+    elif scope == "all":
+        tables = ["presensi", "peserta", "catatan", "hasil_ai"]
+    else:
+        raise ValueError("Cakupan reset tidak valid.")
+    deleted: dict[str, int] = {}
+    with get_connection() as conn:
+        for t in tables:
+            deleted[t] = conn.execute(f"DELETE FROM {t}").rowcount  # fixed names above
+        conn.commit()
+    return deleted
+
+
+def get_setting(key: str, default: Optional[str] = None) -> Optional[str]:
+    with get_connection() as conn:
+        row = conn.execute("SELECT nilai FROM pengaturan WHERE kunci = ?", (key,)).fetchone()
+        return row["nilai"] if row else default
+
+
+def set_setting(key: str, value: str) -> None:
+    with get_connection() as conn:
+        conn.execute(
+            "INSERT INTO pengaturan (kunci, nilai) VALUES (?, ?) "
+            "ON CONFLICT(kunci) DO UPDATE SET nilai = excluded.nilai",
+            (key, value),
+        )
+        conn.commit()

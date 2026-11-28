@@ -3,545 +3,1117 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f1318" />
   <title>KPDK Terminal — DKD Riau 2027</title>
+  <!-- QR dimuat dari berkas lokal (offline-first); CDN hanya cadangan -->
+  <script src="qrcode.min.js" onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js';document.head.appendChild(s);"></script>
   <style>
+    /* ── Tokens ───────────────────────────────────────────────── */
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --card-border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --ok: #22c55e;
-      --dup: #eab308;
-      --err: #ef4444;
-      --ai: #a855f7;
+      --bg:        #0f1318;
+      --surface:   #161b22;
+      --raised:    #1c232c;
+      --inset:     #0b0e12;
+      --border:    #2a323d;
+      --border-hi: #3a4552;
+      --text:      #e9edf2;
+      --text-2:    #aab4c0;
+      --muted:     #77828f;
+
+      --accent:    #2dd4bf;
+      --accent-ink:#04201c;
+      --accent-dim:rgba(45,212,191,.12);
+
+      --ok:        #4ade80;
+      --ok-dim:    rgba(74,222,128,.12);
+      --warn:      #fbbf24;
+      --warn-dim:  rgba(251,191,36,.12);
+      --err:       #f87171;
+      --err-dim:   rgba(248,113,113,.12);
+
+      --r-lg: 14px;
+      --r-md: 10px;
+      --r-sm: 7px;
+      --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      --mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
     }
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { -webkit-text-size-adjust: 100%; }
     body {
-      margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      font-family: var(--font);
       background: var(--bg);
       color: var(--text);
-      line-height: 1.45;
+      line-height: 1.5;
+      min-height: 100dvh;
+      font-size: 15px;
     }
-    .container {
-      max-width: 720px;
-      margin: 0 auto;
-      padding: 12px 14px 40px;
+    svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.75;
+            stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) {
+      * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
     }
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      padding: 12px 14px;
-      background: var(--card);
-      border: 1px solid var(--card-border);
-      border-radius: 12px;
-      margin-bottom: 12px;
+
+    /* ── Header ───────────────────────────────────────────────── */
+    .site-header {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(15,19,24,.9);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
     }
-    .title h1 {
-      margin: 0;
-      font-size: 1.1rem;
+    .header-inner {
+      max-width: 1080px; margin: 0 auto;
+      padding: 12px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
     }
-    .title p {
-      margin: 2px 0 0;
-      font-size: 0.78rem;
-      color: var(--muted);
+    .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand-icon {
+      width: 38px; height: 38px; border-radius: var(--r-md);
+      background: var(--accent); color: var(--accent-ink);
+      display: grid; place-items: center; flex-shrink: 0;
     }
-    .badges {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 4px;
+    .brand-icon .i { width: 22px; height: 22px; stroke-width: 2; }
+    .brand-text { min-width: 0; }
+    .brand-text h1 {
+      font-size: 1rem; font-weight: 700; line-height: 1.2;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
+    .brand-text small { font-size: .75rem; color: var(--muted); }
+    .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    #clockWib { font: 500 .78rem var(--mono); color: var(--text-2); font-variant-numeric: tabular-nums; }
+
     .badge {
-      display: inline-block;
-      padding: 3px 9px;
-      border-radius: 999px;
-      font-size: 0.75rem;
-      font-weight: 600;
-      background: #334155;
-      color: var(--text);
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 10px; border-radius: 999px;
+      font-size: .72rem; font-weight: 600; white-space: nowrap;
+      border: 1px solid transparent;
     }
-    .badge.online { background: rgba(34, 197, 94, 0.2); color: #86efac; border: 1px solid #22c55e; }
-    .badge.offline { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid #ef4444; }
-    .badge.fallback { background: rgba(234, 179, 8, 0.2); color: #fde047; border: 1px solid #eab308; }
+    .badge.ok    { background: var(--ok-dim);   color: var(--ok);   border-color: rgba(74,222,128,.3); }
+    .badge.warn  { background: var(--warn-dim); color: var(--warn); border-color: rgba(251,191,36,.3); }
+    .badge.info  { background: var(--accent-dim); color: var(--accent); border-color: rgba(45,212,191,.3); }
+    .badge.muted { background: var(--raised);   color: var(--text-2); border-color: var(--border); }
+    .badge .dot  { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
-    .led-card {
-      background: var(--card);
-      border: 1px solid var(--card-border);
-      border-radius: 12px;
-      padding: 12px;
-      margin-bottom: 12px;
+    /* ── Layout ───────────────────────────────────────────────── */
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 16px 16px 64px; }
+    .layout { display: grid; gap: 16px; grid-template-columns: 1fr; align-items: start; }
+    @media (min-width: 900px) {
+      .layout { grid-template-columns: minmax(0, 1fr) 340px; }
+      .aside { position: sticky; top: 78px; }
     }
-    .led-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 0.8rem;
-      color: var(--muted);
-      margin-bottom: 8px;
-    }
-    .rgb-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-weight: 600;
-      color: var(--text);
-    }
-    .rgb-dot {
-      width: 11px;
-      height: 11px;
-      border-radius: 50%;
-      display: inline-block;
-      border: 1px solid rgba(255,255,255,0.4);
-    }
-    .led-grid {
-      display: grid;
-      grid-template-columns: repeat(13, 1fr);
-      gap: 4px;
-      background: #020617;
-      padding: 8px;
-      border-radius: 8px;
-      border: 1px solid #1e293b;
-    }
-    .led-cell {
-      aspect-ratio: 1 / 1;
-      border-radius: 3px;
-      background: #1e293b;
-      transition: background 0.12s ease;
-    }
+    .aside { display: grid; gap: 16px; }
 
-    .tabs {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
-      margin-bottom: 12px;
+    /* ── Tabs ─────────────────────────────────────────────────── */
+    .tab-nav {
+      display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none;
+      border-bottom: 1px solid var(--border); margin-bottom: 16px;
     }
+    .tab-nav::-webkit-scrollbar { display: none; }
     .tab-btn {
-      padding: 9px 6px;
-      border-radius: 10px;
-      border: 1px solid var(--card-border);
-      background: var(--card);
-      color: var(--muted);
-      font-weight: 600;
-      font-size: 0.82rem;
-      cursor: pointer;
+      flex-shrink: 0; display: inline-flex; align-items: center; gap: 8px;
+      padding: 11px 14px; background: none; border: none;
+      border-bottom: 2px solid transparent; margin-bottom: -1px;
+      color: var(--muted); font: 600 .86rem var(--font);
+      cursor: pointer; transition: color .15s, border-color .15s;
+      white-space: nowrap;
     }
-    .tab-btn.active {
-      background: var(--accent);
-      color: #0f172a;
-      border-color: var(--accent);
-    }
-    .panel {
-      display: none;
-      background: var(--card);
-      border: 1px solid var(--card-border);
-      border-radius: 12px;
-      padding: 14px;
-    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    .panel { display: none; }
     .panel.active { display: block; }
 
-    label {
-      display: block;
-      font-size: 0.82rem;
-      color: var(--muted);
-      margin: 10px 0 4px;
+    /* ── Cards ────────────────────────────────────────────────── */
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--r-lg); padding: 20px; margin-bottom: 16px;
     }
-    select, input, textarea {
-      width: 100%;
-      padding: 10px;
-      border-radius: 8px;
-      border: 1px solid var(--card-border);
-      background: #0f172a;
-      color: var(--text);
-      font-size: 0.95rem;
-    }
-    button.primary {
-      width: 100%;
-      margin-top: 12px;
-      padding: 11px;
-      border-radius: 9px;
-      border: none;
-      background: var(--accent);
-      color: #0f172a;
-      font-weight: 700;
-      font-size: 0.95rem;
-      cursor: pointer;
-    }
-    button.primary:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-    .download-btn {
-      display: inline-block;
-      margin-top: 10px;
-      padding: 9px 14px;
-      border-radius: 8px;
-      background: var(--ok);
-      color: #052e16;
-      font-weight: 700;
-      text-decoration: none;
-      font-size: 0.88rem;
-    }
-    .alert {
-      margin-top: 12px;
-      padding: 10px 12px;
-      border-radius: 8px;
-      font-size: 0.88rem;
-      border: 1px solid var(--card-border);
-      background: #0f172a;
-    }
-    .alert.OK { border-color: var(--ok); color: #86efac; }
-    .alert.DUP { border-color: var(--dup); color: #fde047; }
-    .alert.ERR { border-color: var(--err); color: #fca5a5; }
+    .card:last-child { margin-bottom: 0; }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px; }
+    .card-title { font-size: .95rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .card-title .i { color: var(--accent); }
+    .card-sub { font-size: .82rem; color: var(--text-2); margin: -8px 0 16px; }
+    .small-muted { font-size: .78rem; color: var(--muted); }
 
-    .stat-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 12px;
-      background: #0f172a;
-      border-radius: 8px;
-      margin: 10px 0;
+    /* ── Forms ────────────────────────────────────────────────── */
+    .form-group { margin-bottom: 16px; }
+    .form-group:last-child { margin-bottom: 0; }
+    .form-label { display: block; font-size: .8rem; color: var(--text-2); font-weight: 600; margin-bottom: 6px; }
+    .form-label .opt { color: var(--muted); font-weight: 400; }
+    .form-control {
+      width: 100%; padding: 11px 13px; min-height: 44px;
+      border-radius: var(--r-sm); border: 1px solid var(--border-hi);
+      background: var(--inset); color: var(--text);
+      font: inherit; transition: border-color .15s, box-shadow .15s;
     }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.84rem;
-      margin-top: 8px;
+    .form-control::placeholder { color: var(--muted); }
+    .form-control:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+    select.form-control { appearance: none; padding-right: 36px;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2377828f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 12px center; }
+    textarea.form-control { resize: vertical; min-height: 96px; }
+
+    /* ── Buttons ──────────────────────────────────────────────── */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 44px; padding: 10px 18px; border-radius: var(--r-sm);
+      border: 1px solid transparent; font: 700 .92rem var(--font);
+      cursor: pointer; text-decoration: none;
+      transition: background .15s, border-color .15s, transform .05s;
     }
-    th, td {
-      text-align: left;
-      padding: 7px 6px;
-      border-bottom: 1px solid var(--card-border);
+    .btn:active { transform: translateY(1px); }
+    .btn-primary { width: 100%; background: var(--accent); color: var(--accent-ink); }
+    .btn-primary:hover { background: #5eead4; }
+    .btn-primary:disabled { opacity: .55; cursor: not-allowed; }
+    .btn-outline { background: transparent; border-color: var(--border-hi); color: var(--text); min-height: 36px; padding: 6px 12px; font-size: .8rem; }
+    .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-dl {
+      margin-top: 12px; min-height: 38px; padding: 8px 14px; font-size: .85rem;
+      background: var(--ok-dim); border-color: rgba(74,222,128,.4); color: var(--ok);
     }
-    th { color: var(--muted); font-weight: 600; }
-    .ai-box {
-      margin-top: 12px;
-      padding: 12px;
-      background: #0f172a;
-      border: 1px solid var(--card-border);
-      border-radius: 8px;
-      font-size: 0.88rem;
+    .btn-dl:hover { background: rgba(74,222,128,.2); }
+
+    /* ── Alerts ───────────────────────────────────────────────── */
+    .checkin-alert {
+      margin-bottom: 16px; padding: 14px 16px; border-radius: var(--r-md);
+      border: 1px solid; display: flex; gap: 12px; animation: slideIn .22s ease;
     }
-    .ai-box h3 { margin: 8px 0 4px; font-size: 0.9rem; color: var(--accent); }
-    .ai-box ul { margin: 4px 0 8px 18px; padding: 0; }
+    .checkin-alert > .i { margin-top: 2px; width: 20px; height: 20px; }
+    @keyframes slideIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+    .checkin-alert.OK  { background: var(--ok-dim);   border-color: rgba(74,222,128,.35);  color: var(--ok); }
+    .checkin-alert.DUP { background: var(--warn-dim); border-color: rgba(251,191,36,.35);  color: var(--warn); }
+    .checkin-alert.ERR { background: var(--err-dim);  border-color: rgba(248,113,113,.35); color: var(--err); }
+    .alert-body { min-width: 0; }
+    .alert-title { font-size: .98rem; font-weight: 700; }
+    .alert-sub { font-size: .84rem; color: var(--text-2); margin-top: 2px; }
+
+    /* ── Stat ─────────────────────────────────────────────────── */
+    .stat-row { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin: 18px 0 14px; }
+    .stat-num { font-size: 2.8rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+    .stat-label { font-size: .85rem; color: var(--text-2); padding-bottom: 4px; }
+    .stat-label b { display: block; font-size: 1.05rem; color: var(--accent); }
+    .stat-row .badge { margin-left: auto; margin-bottom: 6px; }
+
+    .progress-wrap { position: relative; margin-top: 22px; }
+    .progress-track { height: 10px; background: var(--inset); border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+    .progress-bar { height: 100%; background: var(--accent); border-radius: 999px; transition: width .5s ease; }
+    .threshold-mark-wrap { position: absolute; inset: 0; pointer-events: none; }
+    .threshold-mark { position: absolute; top: -6px; bottom: -6px; width: 2px; background: var(--warn); transform: translateX(-50%); }
+    .threshold-mark::before {
+      content: attr(data-label); position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
+      font-size: .68rem; font-weight: 700; color: var(--warn); padding-bottom: 2px;
+    }
+    #dashThreshold { font-size: .78rem; color: var(--muted); margin-top: 10px; }
+
+    /* ── Branch grid ──────────────────────────────────────────── */
+    .branch-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    @media (min-width: 520px) { .branch-grid { grid-template-columns: repeat(3, 1fr); } }
+    @media (min-width: 900px) { .branch-grid { grid-template-columns: repeat(4, 1fr); } }
+    .branch-card {
+      background: var(--raised); border: 1px solid var(--border); border-radius: var(--r-md);
+      padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; min-height: 66px;
+      position: relative; transition: border-color .2s, background .2s;
+    }
+    .branch-card .bc-num { font-size: .66rem; color: var(--muted); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+    .branch-card .bc-name { font-size: .84rem; font-weight: 600; line-height: 1.25; padding-right: 18px; }
+    .branch-card .bc-time { font: 500 .7rem var(--mono); color: var(--ok); margin-top: auto; padding-top: 4px; }
+    .branch-card .bc-status {
+      position: absolute; top: 10px; right: 10px; width: 16px; height: 16px; border-radius: 50%;
+      border: 1.5px solid var(--border-hi);
+    }
+    .branch-card.hadir { background: var(--ok-dim); border-color: rgba(74,222,128,.4); }
+    .branch-card.hadir .bc-status { background: var(--ok); border-color: var(--ok); }
+    .branch-card.hadir .bc-status::after {
+      content: ''; position: absolute; left: 4px; top: 1px; width: 4px; height: 8px;
+      border: solid #06210f; border-width: 0 2px 2px 0; transform: rotate(45deg);
+    }
+
+    .note-item {
+      padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--raised);
+      border-radius: 0 var(--r-sm) var(--r-sm) 0; font-size: .86rem; margin-bottom: 8px;
+    }
+    .note-item:last-child { margin-bottom: 0; }
+
+    /* ── LED panel ────────────────────────────────────────────── */
+    .led-topbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .led-topbar .card-title { font-size: .85rem; }
+    #ledMode { font: 600 .72rem var(--mono); color: var(--text-2); text-transform: uppercase; letter-spacing: .06em; }
+    .rgb-pill {
+      display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px; border-radius: 999px;
+      background: var(--raised); border: 1px solid var(--border); font-size: .74rem; font-weight: 600; color: var(--text-2);
+    }
+    .rgb-glow { width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 8px 2px currentColor; transition: all .3s; }
+    .led-matrix {
+      display: grid; grid-template-columns: repeat(13, 1fr); gap: 4px;
+      background: var(--inset); padding: 12px; border-radius: var(--r-md); border: 1px solid var(--border);
+    }
+    .led-dot { aspect-ratio: 1; border-radius: 50%; background: #171d26; transition: background .1s, box-shadow .1s; }
+
+    /* ── Check-in ─────────────────────────────────────────────── */
+    .qr-row { display: flex; align-items: center; gap: 16px; }
+    #qrCanvas { border-radius: var(--r-sm); width: 112px !important; height: 112px !important; flex-shrink: 0; }
+    .qr-url { font: .74rem var(--mono); color: var(--accent); word-break: break-all; margin-bottom: 6px; }
+    @media (max-width: 420px) { .qr-row { flex-direction: column; text-align: center; } }
+
+    /* ── AI output ────────────────────────────────────────────── */
+    .ai-output { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 20px; margin-bottom: 16px; }
+    .ai-badge-row { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .ai-output h4 { font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); margin: 18px 0 6px; }
+    .ai-output h4:first-of-type { margin-top: 0; }
+    .ai-output p { font-size: .9rem; color: var(--text); }
+    .ai-output ul { padding-left: 18px; font-size: .9rem; }
+    .ai-output li { margin-bottom: 4px; }
+    .ai-quote { border-left: 3px solid var(--warn); padding: 4px 0 4px 12px; font-style: italic; color: var(--text-2) !important; }
+    .tl-item { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: .88rem; }
+    .tl-item:last-child { border-bottom: none; }
+    .tl-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex-shrink: 0; margin-top: 7px; }
+    .tl-meta { color: var(--muted); font-size: .78rem; }
+
+    /* ── Chat ─────────────────────────────────────────────────── */
+    .chat-bubble { padding: 12px 14px; border-radius: var(--r-md); font-size: .9rem; margin-bottom: 12px; max-width: 92%; }
+    .chat-bubble.user { background: var(--accent-dim); border: 1px solid rgba(45,212,191,.25); margin-left: auto; }
+    .chat-bubble.bot  { background: var(--surface); border: 1px solid var(--border); }
+    .chat-label { font-size: .68rem; font-weight: 700; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: .08em; }
+    .chat-refs { margin-top: 10px; font-size: .78rem; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .ask-row { display: flex; gap: 8px; }
+    .ask-row .btn-primary { width: auto; flex-shrink: 0; }
+
+    /* ── DB / tables ──────────────────────────────────────────── */
+    .db-table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--r-md); }
+    table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+    thead tr { background: var(--raised); }
+    th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    tbody tr:last-child td { border-bottom: none; }
+    th { color: var(--muted); font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+    tbody tr:hover td { background: rgba(255,255,255,.02); }
+    .db-section { margin-bottom: 22px; }
+    .db-section:last-child { margin-bottom: 0; }
+    .db-section .card-title { margin-bottom: 10px; font-size: .86rem; }
+
+    /* ── Upload ───────────────────────────────────────────────── */
+    .upload-drop {
+      border: 1.5px dashed var(--border-hi); border-radius: var(--r-md); padding: 26px 16px;
+      text-align: center; cursor: pointer; color: var(--text-2); font-size: .86rem;
+      transition: border-color .15s, background .15s;
+    }
+    .upload-drop:hover, .upload-drop.dragover, .upload-drop:focus-visible { border-color: var(--accent); background: var(--accent-dim); }
+    .upload-drop .i { width: 28px; height: 28px; color: var(--accent); margin-bottom: 8px; }
+    .upload-drop input[type=file] { display: none; }
+    #uploadFileName { margin-top: 8px; font-weight: 700; color: var(--accent); word-break: break-all; }
+
+    .btn-danger { background: var(--err-dim); border-color: rgba(248,113,113,.4); color: var(--err); min-height: 36px; padding: 6px 12px; font-size: .8rem; }
+    .btn-danger:hover { background: rgba(248,113,113,.22); }
+    .btn-icon { min-height: 28px; padding: 3px 8px; font-size: .74rem; }
+    .admin-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+    .login-card { max-width: 420px; margin: 0 auto 16px; }
+    .danger-zone { border-color: rgba(248,113,113,.35); }
+    .danger-zone .card-title .i { color: var(--err); }
+    .danger-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .ip-row { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+    .ip-url { font: 600 .9rem var(--mono); color: var(--accent); word-break: break-all; }
+    .hw-note { margin-top: 10px; font-size: .76rem; padding: 8px 10px; border-radius: var(--r-sm); border: 1px solid; }
+    .hw-note.ok { color: var(--ok); background: var(--ok-dim); border-color: rgba(74,222,128,.3); }
+    .hw-note.bad { color: var(--warn); background: var(--warn-dim); border-color: rgba(251,191,36,.3); word-break: break-all; }
+    .empty { text-align: center; padding: 28px 10px; color: var(--muted); font-size: .85rem; }
+    .spinner {
+      display: inline-block; width: 16px; height: 16px; vertical-align: middle;
+      border: 2px solid rgba(4,32,28,.25); border-top-color: var(--accent-ink);
+      border-radius: 50%; animation: spin .6s linear infinite;
+    }
+    .spinner.lg { width: 24px; height: 24px; border-width: 3px; border-color: var(--border-hi); border-top-color: var(--accent); }
+    @keyframes spin { to { transform: rotate(360deg); } }
   </style>
 </head>
 <body>
-  <div class="container">
-    <header>
-      <div class="title">
+
+<!-- SVG icon sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-tent" viewBox="0 0 24 24"><path d="M3 20 12 4l9 16"/><path d="M9 20l3-6 3 6"/><path d="M2 20h20"/></symbol>
+  <symbol id="i-id" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 17c.5-1.8 1.8-2.5 3-2.5s2.5.7 3 2.5M15 9h3M15 13h3"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 17l.7 1.8L21.5 19.5l-1.8.7L19 22l-.7-1.8-1.8-.7 1.8-.7z"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"/></symbol>
+  <symbol id="i-cog" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16 9.5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17.5v.01"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V5m0 0-4 4m4-4 4 4M5 20h14"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h3M20 17v4"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z"/><path d="M14 3v5h5M8 13h8M8 17h5"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+</svg>
+
+<!-- ══════ HEADER ═════════════════════════════════════════════════ -->
+<header class="site-header">
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-icon"><svg class="i"><use href="#i-tent"/></svg></div>
+      <div class="brand-text">
         <h1 id="eventTitle">KPDK Terminal</h1>
-        <p>Presensi, Bahan Sesi &amp; Evaluasi Harian (Data Simulasi)</p>
+        <small>DKD Riau 2027 · Data Simulasi</small>
       </div>
-      <div class="badges">
-        <span id="onlineBadge" class="badge offline">Memeriksa...</span>
-        <span id="hwBadge" class="badge">mode: -</span>
-      </div>
-    </header>
-
-    <section class="led-card">
-      <div class="led-header">
-        <span>LED Matrix Virtual 8×13 (<span id="ledMode">-</span>)</span>
-        <span class="rgb-pill">
-          <span id="rgbDot" class="rgb-dot"></span>
-          <span id="rgbLabel">-</span>
-        </span>
-      </div>
-      <div id="ledGrid" class="led-grid"></div>
-    </section>
-
-    <nav class="tabs">
-      <button class="tab-btn active" data-tab="checkin">Check-in</button>
-      <button class="tab-btn" data-tab="dashboard">Dashboard</button>
-      <button class="tab-btn" data-tab="minutes">Rekap AI</button>
-      <button class="tab-btn" data-tab="ask">Tanya Materi</button>
-    </nav>
-
-    <!-- Tab 1: Check-in -->
-    <section id="tab-checkin" class="panel active">
-      <label for="checkinSesi">Pilih Sesi</label>
-      <select id="checkinSesi"></select>
-
-      <label for="checkinPeserta">Pilih Peserta (12 Kab/Kota Riau)</label>
-      <select id="checkinPeserta"></select>
-
-      <button id="btnCheckin" class="primary">Check-in Sekarang</button>
-      <div id="checkinResult"></div>
-    </section>
-
-    <!-- Tab 2: Dashboard -->
-    <section id="tab-dashboard" class="panel">
-      <label for="dashSesi">Sesi Ditampilkan</label>
-      <select id="dashSesi"></select>
-
-      <div class="stat-row">
-        <div>
-          <strong id="dashCount">0 / 12</strong> hadir (<span id="dashPct">0%</span>)
-          <div id="dashThreshold" style="font-size:0.78rem;color:var(--muted);"></div>
-        </div>
-        <span id="dashBadge" class="badge">-</span>
-      </div>
-
-      <table>
-        <thead>
-          <tr>
-            <th>Peserta</th>
-            <th>Kab/Kota</th>
-            <th>Status</th>
-            <th>Waktu (WIB)</th>
-          </tr>
-        </thead>
-        <tbody id="dashTableBody"></tbody>
-      </table>
-    </section>
-
-    <!-- Tab 3: Rekap AI -->
-    <section id="tab-minutes" class="panel">
-      <label for="aiSesi">Sesi untuk Rekap &amp; Evaluasi</label>
-      <select id="aiSesi"></select>
-
-      <label for="aiCatatan">Catatan Panitia (opsional)</label>
-      <textarea id="aiCatatan" rows="3" placeholder="Contoh: Diskusi komisi berjalan aktif, 2 DKC menyusul..."></textarea>
-
-      <button id="btnMinutes" class="primary">Buat Rekap &amp; Evaluasi AI</button>
-      <div id="minutesResult"></div>
-    </section>
-
-    <!-- Tab 4: Tanya Materi -->
-    <section id="tab-ask" class="panel">
-      <label for="askInput">Pertanyaan Seputar Materi KPDK</label>
-      <input id="askInput" type="text" placeholder="Contoh: Apa fungsi Dewan Kerja menurut materi?" />
-      <button id="btnAsk" class="primary">Tanyakan</button>
-      <div id="askResult"></div>
-    </section>
+    </div>
+    <div class="header-right">
+      <span id="onlineBadge" class="badge muted"><span class="dot"></span>Memeriksa…</span>
+      <span id="hwBadge" class="badge muted">hw: -</span>
+      <span id="clockWib">--:--:-- WIB</span>
+    </div>
   </div>
+</header>
 
-  <script>
-    const ledGrid = document.getElementById("ledGrid");
+<main class="wrap">
+  <div class="layout">
+
+    <!-- ══════ MAIN COLUMN ═══════════════════════════════════════════ -->
+    <div class="main">
+
+      <nav class="tab-nav" role="tablist" aria-label="Menu utama">
+        <button class="tab-btn active" role="tab" aria-selected="true"  data-tab="checkin"><svg class="i"><use href="#i-id"/></svg>Check-in</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="dashboard"><svg class="i"><use href="#i-chart"/></svg>Dashboard</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="minutes"><svg class="i"><use href="#i-spark"/></svg>Rekap AI</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="ask"><svg class="i"><use href="#i-chat"/></svg>Tanya Materi</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="admin"><svg class="i"><use href="#i-cog"/></svg>Admin</button>
+      </nav>
+
+      <!-- TAB 1 — CHECK-IN -->
+      <section id="tab-checkin" class="panel active" role="tabpanel">
+        <div id="checkinResult" aria-live="polite"></div>
+
+        <div class="card">
+          <div class="card-head"><div class="card-title"><svg class="i"><use href="#i-id"/></svg>Presensi Peserta KPDK</div></div>
+          <p class="card-sub">Isi nama lengkap dan pilih asal Dewan Kerja Cabang (DKC) kamu.</p>
+
+          <div class="form-group">
+            <label class="form-label" for="checkinSesi">Sesi kegiatan</label>
+            <select id="checkinSesi" class="form-control"></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="checkinNama">Nama lengkap</label>
+            <input id="checkinNama" type="text" class="form-control" placeholder="Contoh: Budi Santoso"
+                   autocomplete="name" autocapitalize="words" />
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="checkinCabang">Asal cabang (DKC)</label>
+            <select id="checkinCabang" class="form-control"></select>
+          </div>
+          <button id="btnCheckin" class="btn btn-primary" style="margin-top:4px;">
+            <svg class="i"><use href="#i-check"/></svg>Check-in sekarang
+          </button>
+        </div>
+
+        <div class="card">
+          <div class="qr-row">
+            <canvas id="qrCanvas" aria-label="QR code alamat check-in"></canvas>
+            <div>
+              <div class="card-title" style="margin-bottom:6px;"><svg class="i"><use href="#i-qr"/></svg>Check-in dari HP</div>
+              <div class="qr-url" id="qrUrl"></div>
+              <p class="small-muted">Peserta scan QR ini untuk membuka halaman check-in di ponsel mereka.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2 — DASHBOARD -->
+      <section id="tab-dashboard" class="panel" role="tabpanel">
+        <div class="card">
+          <div class="card-head">
+            <div class="card-title"><svg class="i"><use href="#i-chart"/></svg>Statistik kehadiran</div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <label class="form-label" for="dashSesi" style="margin:0;">Sesi</label>
+              <select id="dashSesi" class="form-control" style="width:auto;min-width:160px;min-height:36px;padding:6px 32px 6px 10px;"></select>
+            </div>
+          </div>
+
+          <div class="stat-row">
+            <div class="stat-num" id="dashCount">0/12</div>
+            <div class="stat-label">Cabang hadir<b id="dashPct">0%</b></div>
+            <span id="dashBadge" class="badge muted">-</span>
+          </div>
+
+          <div class="progress-wrap">
+            <div class="progress-track"><div id="progressBar" class="progress-bar" style="width:0%"></div></div>
+            <div class="threshold-mark-wrap" id="thresholdWrap"></div>
+          </div>
+          <div id="dashThreshold"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><div class="card-title"><svg class="i"><use href="#i-grid"/></svg>Status 12 DKC Riau</div></div>
+          <div class="branch-grid" id="branchGrid"></div>
+        </div>
+
+        <div class="card" id="catatanCard" style="display:none;">
+          <div class="card-head"><div class="card-title"><svg class="i"><use href="#i-note"/></svg>Catatan panitia</div></div>
+          <div id="catatanList"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3 — REKAP AI -->
+      <section id="tab-minutes" class="panel" role="tabpanel">
+        <div class="card">
+          <div class="card-head"><div class="card-title"><svg class="i"><use href="#i-spark"/></svg>Notulen &amp; evaluasi (Gemini AI)</div></div>
+          <div class="form-group">
+            <label class="form-label" for="aiSesi">Sesi</label>
+            <select id="aiSesi" class="form-control"></select>
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="aiCatatan">Catatan panitia <span class="opt">(opsional)</span></label>
+            <textarea id="aiCatatan" class="form-control"
+                      placeholder="Contoh: Diskusi komisi berjalan aktif, 2 DKC menyusul masih dalam perjalanan…"></textarea>
+          </div>
+          <button id="btnMinutes" class="btn btn-primary"><svg class="i"><use href="#i-spark"/></svg>Buat rekap &amp; evaluasi</button>
+        </div>
+        <div id="minutesResult"></div>
+      </section>
+
+      <!-- TAB 4 — TANYA MATERI -->
+      <section id="tab-ask" class="panel" role="tabpanel">
+        <div class="card">
+          <div class="card-head"><div class="card-title"><svg class="i"><use href="#i-chat"/></svg>Tanya jawab materi KPDK</div></div>
+          <p class="card-sub">Dijawab berdasarkan dokumen materi resmi. Saat offline, jawaban memakai template cadangan.</p>
+          <label class="form-label" for="askInput">Pertanyaan</label>
+          <div class="ask-row">
+            <input id="askInput" type="text" class="form-control" placeholder="Contoh: Apa fungsi Dewan Kerja menurut materi?" />
+            <button id="btnAsk" class="btn btn-primary"><svg class="i"><use href="#i-send"/></svg>Tanya</button>
+          </div>
+        </div>
+        <div id="chatHistory"></div>
+      </section>
+
+      <!-- TAB 5 — ADMIN -->
+      <section id="tab-admin" class="panel" role="tabpanel">
+
+        <!-- Login -->
+        <div id="adminLogin" class="card login-card">
+          <div class="card-head"><div class="card-title"><svg class="i"><use href="#i-lock"/></svg>Login admin</div></div>
+          <p class="card-sub">Area ini untuk panitia: upload materi, lihat dan hapus data.</p>
+          <form id="loginForm">
+            <div class="form-group">
+              <label class="form-label" for="adminPassword">Kata sandi</label>
+              <input id="adminPassword" type="password" class="form-control" autocomplete="current-password" />
+            </div>
+            <button id="btnLogin" type="submit" class="btn btn-primary"><svg class="i"><use href="#i-lock"/></svg>Masuk</button>
+          </form>
+          <div id="loginResult" style="margin-top:14px;" aria-live="polite"></div>
+        </div>
+
+        <!-- Panel admin -->
+        <div id="adminPanel" style="display:none;">
+          <div class="admin-bar">
+            <span class="badge ok"><span class="dot"></span>Login sebagai admin</span>
+            <button id="btnLogout" class="btn btn-outline">Keluar</button>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><div class="card-title"><svg class="i"><use href="#i-upload"/></svg>Upload materi sesi</div></div>
+            <div class="form-group">
+              <label class="form-label" for="uploadSesi">Target sesi</label>
+              <select id="uploadSesi" class="form-control"></select>
+            </div>
+            <div class="upload-drop" id="uploadDrop" tabindex="0" role="button" aria-label="Pilih berkas materi">
+              <input id="uploadFile" type="file" accept=".pdf,.md" />
+              <svg class="i"><use href="#i-upload"/></svg>
+              <div>Klik atau seret berkas ke sini</div>
+              <div class="small-muted" style="margin-top:4px;">.pdf atau .md · maks 10 MB</div>
+              <div id="uploadFileName"></div>
+            </div>
+            <button id="btnUpload" class="btn btn-primary" style="margin-top:14px;"><svg class="i"><use href="#i-upload"/></svg>Upload materi</button>
+            <div id="uploadResult" style="margin-top:14px;" aria-live="polite"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><div class="card-title"><svg class="i"><use href="#i-cpu"/></svg>Sesi aktif</div></div>
+            <p class="card-sub">Menentukan sesi yang ditampilkan di LED matrix board dan menjadi pilihan awal check-in.</p>
+            <div class="form-group">
+              <label class="form-label" for="activeSesi">Sesi</label>
+              <select id="activeSesi" class="form-control"></select>
+            </div>
+            <button id="btnActiveSesi" class="btn btn-primary"><svg class="i"><use href="#i-check"/></svg>Jadikan sesi aktif</button>
+            <div id="activeSesiResult" style="margin-top:14px;" aria-live="polite"></div>
+          </div>
+
+          <div class="card danger-zone">
+            <div class="card-head"><div class="card-title"><svg class="i"><use href="#i-trash"/></svg>Zona berbahaya</div></div>
+            <p class="card-sub">Penghapusan tidak bisa dibatalkan. Data sesi dan materi tidak ikut terhapus.</p>
+            <div class="danger-actions">
+              <button class="btn btn-danger" data-reset="presensi">Kosongkan presensi</button>
+              <button class="btn btn-danger" data-reset="all">Reset semua data</button>
+            </div>
+            <div id="adminResult" style="margin-top:14px;" aria-live="polite"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title"><svg class="i"><use href="#i-db"/></svg>Isi database SQLite</div>
+                <div id="dbPathLabel" class="small-muted" style="margin-top:3px;font-family:var(--mono);"></div>
+              </div>
+              <button id="btnRefreshDb" class="btn btn-outline"><svg class="i" style="width:15px;height:15px"><use href="#i-refresh"/></svg>Refresh</button>
+            </div>
+            <div id="dbTablesContainer"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ══════ ASIDE: LED MIRROR ═════════════════════════════════════ -->
+    <aside class="aside">
+      <div class="card" style="margin:0;">
+        <div class="led-topbar">
+          <div class="card-title"><svg class="i"><use href="#i-cpu"/></svg>LED matrix 8×13</div>
+          <span class="rgb-pill">
+            <span id="rgbGlow" class="rgb-glow" style="color:#334155;"></span>
+            <span id="rgbLabel">-</span>
+          </span>
+        </div>
+        <div id="ledMatrix" class="led-matrix" aria-hidden="true"></div>
+        <div class="small-muted" style="margin-top:10px;">Mode: <span id="ledMode">-</span></div>
+        <div class="ip-row">
+          <div class="small-muted">Alamat board</div>
+          <div id="boardUrl" class="ip-url">-</div>
+          <button id="btnShowIp" class="btn btn-outline" style="width:100%;margin-top:8px;">Tampilkan IP di matrix</button>
+          <div id="ipResult" class="small-muted" style="margin-top:6px;" aria-live="polite"></div>
+        </div>
+        <div id="hwNote"></div>
+      </div>
+    </aside>
+
+  </div>
+</main>
+
+<script>
+(function () {
+'use strict';
+
+/* ── Helpers ──────────────────────────────────────────────────── */
+function el(id) { return document.getElementById(id); }
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function icon(name) { return `<svg class="i"><use href="#i-${name}"/></svg>`; }
+async function fetchJSON(url, opts = {}) {
+  const r = await fetch(url, opts);
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}
+function alertBox(kind, title, sub, extra = '') {
+  const ic = kind === 'OK' ? 'check' : kind === 'DUP' ? 'alert' : 'x';
+  return `<div class="checkin-alert ${kind}">${icon(ic)}
+    <div class="alert-body"><div class="alert-title">${esc(title)}</div>
+    ${sub ? `<div class="alert-sub">${esc(sub)}</div>` : ''}${extra}</div></div>`;
+}
+
+/* ── LED Matrix init ──────────────────────────────────────────── */
+const ledMatrix = el('ledMatrix');
+for (let i = 0; i < 104; i++) {
+  const d = document.createElement('div');
+  d.className = 'led-dot';
+  ledMatrix.appendChild(d);
+}
+
+/* ── Tab switching ────────────────────────────────────────────── */
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    btn.setAttribute('aria-selected', 'true');
+    el(`tab-${btn.dataset.tab}`).classList.add('active');
+    if (btn.dataset.tab === 'dashboard') loadSummary();
+    if (btn.dataset.tab === 'admin')     { if (adminToken) loadDbView(); }
+  });
+});
+
+/* ── Clock WIB ────────────────────────────────────────────────── */
+function tickClock() {
+  const wib = new Intl.DateTimeFormat('id-ID', {
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+    timeZone: 'Asia/Jakarta', hour12: false
+  }).format(new Date());
+  el('clockWib').textContent = wib + ' WIB';
+}
+tickClock();
+setInterval(tickClock, 1000);
+
+/* ── QR Code ──────────────────────────────────────────────────── */
+function generateQR() {
+  const url = window.location.origin + window.location.pathname.replace(/\/[^/]*$/, '/');
+  el('qrUrl').textContent = url;
+  if (typeof QRCode !== 'undefined') {
+    QRCode.toCanvas(el('qrCanvas'), url, {
+      width: 224, margin: 1,
+      color: { dark: '#0f1318', light: '#e9edf2' },
+      errorCorrectionLevel: 'M'
+    }, err => { if (err) el('qrCanvas').style.display = 'none'; });
+  } else {
+    el('qrCanvas').style.display = 'none';
+  }
+}
+
+/* ── Health poll ──────────────────────────────────────────────── */
+async function pollHealth() {
+  try {
+    const h = await fetchJSON('/api/health');
+    const badge = el('onlineBadge');
+    if (h.online) {
+      badge.className = 'badge ok';
+      badge.innerHTML = '<span class="dot"></span>Online · Gemini siap';
+    } else {
+      badge.className = 'badge warn';
+      badge.innerHTML = '<span class="dot"></span>Offline · mode cadangan';
+    }
+    el('boardUrl').textContent = h.board_ip ? `http://${h.board_ip}${location.port ? ':' + location.port : ''}` : 'belum terdeteksi';
+    const model = (h.selected_model || '-').replace('models/', '');
+    el('hwBadge').textContent = `${h.hardware_mode} · ${model}`;
+    el('hwBadge').className = `badge ${h.hardware_mode === 'board' ? 'ok' : 'info'}`;
+  } catch (_) {}
+}
+
+/* ── LED poll ─────────────────────────────────────────────────── */
+async function pollLed() {
+  try {
+    const led = await fetchJSON('/api/led');
+    el('ledMode').textContent = led.mode || '-';
+    const [r, g, b] = led.rgb || [0, 50, 80];
+    el('rgbLabel').textContent = led.color || '-';
+    const glow = el('rgbGlow');
+    glow.style.color = `rgb(${r},${g},${b})`;
+    glow.style.background = `rgb(${r},${g},${b})`;
+    const hw = led.rgb_hw;
+    const note = el('hwNote');
+    if (led.hardware_mode !== 'board') {
+      note.innerHTML = '';
+    } else if (hw && hw.detected && !hw.error) {
+      note.innerHTML = '<div class="hw-note ok">LED RGB board: tertulis normal</div>';
+    } else {
+      const why = !hw || !hw.detected ? 'LED RGB tidak terdeteksi di /sys/class/leds' : 'Gagal menulis: ' + hw.error;
+      note.innerHTML = `<div class="hw-note bad">LED RGB board tidak berubah warna. ${esc(why)}</div>`;
+    }
+    const dots = ledMatrix.children;
     for (let i = 0; i < 104; i++) {
-      const cell = document.createElement("div");
-      cell.className = "led-cell";
-      ledGrid.appendChild(cell);
+      const v = (led.frame && led.frame[i]) || 0;
+      if (v > 0) {
+        const alpha = Math.max(0.35, v / 255);
+        dots[i].style.background = `rgba(${r},${g},${b},${alpha})`;
+        dots[i].style.boxShadow = `0 0 ${Math.round(5 * alpha)}px rgba(${r},${g},${b},${alpha * 0.7})`;
+      } else {
+        dots[i].style.background = '';
+        dots[i].style.boxShadow = 'none';
+      }
     }
+  } catch (_) {}
+}
 
-    document.querySelectorAll(".tab-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
-        btn.classList.add("active");
-        document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
-        if (btn.dataset.tab === "dashboard") loadSummary();
-      });
+/* ── Bootstrap ────────────────────────────────────────────────── */
+async function loadBootstrap() {
+  const data = await fetchJSON('/api/bootstrap');
+  el('eventTitle').textContent = data.event_name || 'KPDK Terminal';
+
+  const sesiOpts = (data.sesi || [])
+    .map(s => `<option value="${esc(s.id)}">${esc(s.nama)}</option>`).join('');
+  ['checkinSesi', 'dashSesi', 'aiSesi', 'uploadSesi', 'activeSesi'].forEach(id => { el(id).innerHTML = sesiOpts; });
+  if (data.sesi_aktif) ['checkinSesi', 'dashSesi', 'aiSesi', 'activeSesi'].forEach(id => { el(id).value = data.sesi_aktif; });
+
+  el('checkinCabang').innerHTML = (data.cabang || [])
+    .map((c, i) => `<option value="${esc(c)}">${i + 1}. ${esc(c)}</option>`).join('');
+
+  if (data.cached_minutes) {
+    renderMinutes(el('minutesResult'), data.cached_minutes.data, data.cached_minutes.fallback,
+      `Tersimpan · ${data.cached_minutes.waktu_wib}`);
+  }
+  if (data.cached_ask) {
+    appendChat('ask-cached', '', data.cached_ask.data, data.cached_ask.fallback,
+      `Tersimpan · ${data.cached_ask.waktu_wib}`);
+  }
+  await loadSummary();
+  generateQR();
+}
+
+/* ── Summary / Dashboard ──────────────────────────────────────── */
+async function loadSummary() {
+  const sesiId = el('dashSesi').value || 1;
+  try {
+    const s = await fetchJSON(`/api/summary?sesi_id=${sesiId}`);
+    const pct = s.persen || 0;
+    const minPct = s.min_attendance_percent || 75;
+
+    el('dashCount').textContent = `${s.hadir}/${s.total}`;
+    el('dashPct').textContent = pct.toFixed(1) + '%';
+    el('progressBar').style.width = Math.min(pct, 100) + '%';
+
+    const badge = el('dashBadge');
+    badge.className = s.tercapai ? 'badge ok' : 'badge warn';
+    badge.textContent = s.tercapai ? 'Ambang tercapai' : 'Belum tercapai';
+
+    el('thresholdWrap').innerHTML = `<div class="threshold-mark" data-label="${esc(minPct)}%" style="left:${Number(minPct)}%"></div>`;
+    el('dashThreshold').textContent = `Ambang simulasi ${minPct}% (${Math.ceil(s.total * minPct / 100)} cabang)`;
+
+    const grid = el('branchGrid');
+    grid.innerHTML = '';
+    (s.per_kab_kota || []).forEach((row, i) => {
+      const div = document.createElement('div');
+      div.className = 'branch-card' + (row.hadir ? ' hadir' : '');
+      div.innerHTML = `
+        <div class="bc-num">DKC ${i + 1}</div>
+        <div class="bc-name">${esc(row.kab_kota)}</div>
+        <span class="bc-status"></span>
+        ${row.hadir && row.waktu_wib ? `<div class="bc-time">${esc(row.waktu_wib.slice(11, 16))} WIB</div>` : ''}`;
+      grid.appendChild(div);
     });
 
-    async function fetchJSON(url, options = {}) {
-      const res = await fetch(url, options);
-      return res.json();
-    }
+    const catatan = s.catatan || [];
+    el('catatanCard').style.display = catatan.length ? '' : 'none';
+    el('catatanList').innerHTML = catatan.map(c => `<div class="note-item">${esc(c.isi)}</div>`).join('');
+  } catch (e) {
+    console.error(e);
+  }
+}
+el('dashSesi').addEventListener('change', loadSummary);
 
-    async function pollHealth() {
-      try {
-        const h = await fetchJSON("/api/health");
-        const badge = document.getElementById("onlineBadge");
-        badge.textContent = h.online ? "Online (Gemini Siap)" : "Offline (Mode Cadangan)";
-        badge.className = `badge ${h.online ? "online" : "offline"}`;
-        document.getElementById("hwBadge").textContent = `hw: ${h.hardware_mode} | ${h.selected_model}`;
-      } catch (_) {}
-    }
+/* ── Check-in ─────────────────────────────────────────────────── */
+const CHECKIN_LABEL = `${icon('check')}Check-in sekarang`;
+el('btnCheckin').addEventListener('click', async () => {
+  const btn = el('btnCheckin');
+  const nama = el('checkinNama').value.trim();
+  const kabKota = el('checkinCabang').value;
+  const sesiId = Number(el('checkinSesi').value);
 
-    async function pollLed() {
-      try {
-        const led = await fetchJSON("/api/led");
-        document.getElementById("ledMode").textContent = led.mode;
-        document.getElementById("rgbLabel").textContent = led.color;
-        const [r, g, b] = led.rgb || [0, 80, 255];
-        document.getElementById("rgbDot").style.background = `rgb(${r},${g},${b})`;
-        const cells = ledGrid.children;
-        for (let i = 0; i < 104; i++) {
-          const v = (led.frame && led.frame[i]) || 0;
-          cells[i].style.background = v > 0 ? `rgba(${r}, ${g}, ${b}, ${Math.max(0.35, v / 255)})` : "#1e293b";
-        }
-      } catch (_) {}
-    }
+  if (!nama) {
+    el('checkinResult').innerHTML = alertBox('ERR', 'Nama wajib diisi', 'Silakan masukkan nama lengkap kamu.');
+    el('checkinNama').focus();
+    return;
+  }
 
-    function renderMinutes(container, data, fallback, message) {
-      if (!data) return;
-      const badge = fallback ? `<span class="badge fallback">Mode cadangan</span>` : `<span class="badge online">Gemini AI</span>`;
-      const msgHtml = message ? `<p style="color:#fde047;margin:6px 0;">${message}</p>` : "";
-      const keputusan = (data.keputusan || []).map((k) => `<li>${k}</li>`).join("");
-      const tindak = (data.tindak_lanjut || [])
-        .map((t) => `<li><strong>${t.tugas}</strong> — ${t.penanggung_jawab}${t.tenggat ? ` (${t.tenggat})` : ""}</li>`)
-        .join("");
-
-      container.innerHTML = `
-        <div class="ai-box">
-          ${badge}
-          ${msgHtml}
-          <h3>Ringkasan</h3>
-          <p>${data.ringkasan || "-"}</p>
-          <h3>Keputusan</h3>
-          <ul>${keputusan || "<li>-</li>"}</ul>
-          <h3>Tindak Lanjut</h3>
-          <ul>${tindak || "<li>-</li>"}</ul>
-          <h3>Evaluasi</h3>
-          <p>${data.evaluasi || "-"}</p>
-          <h3>Pesan Singkat</h3>
-          <p>${data.pesan_singkat || "-"}</p>
-        </div>
-      `;
-    }
-
-    function renderAsk(container, data, fallback, message) {
-      if (!data) return;
-      const badge = fallback ? `<span class="badge fallback">Mode cadangan</span>` : `<span class="badge online">Gemini AI</span>`;
-      const msgHtml = message ? `<p style="color:#fde047;margin:6px 0;">${message}</p>` : "";
-      const refs = (data.bagian_dirujuk || []).map((r) => `<span class="badge">${r}</span>`).join(" ");
-      container.innerHTML = `
-        <div class="ai-box">
-          ${badge}
-          ${msgHtml}
-          <h3>Jawaban</h3>
-          <p>${data.jawaban || "-"}</p>
-          <h3>Bagian Dirujuk</h3>
-          <div>${refs || "-"}</div>
-        </div>
-      `;
-    }
-
-    async function loadBootstrap() {
-      const data = await fetchJSON("/api/bootstrap");
-      document.getElementById("eventTitle").textContent = data.event_name || "KPDK Terminal";
-
-      const sesiOpts = (data.sesi || [])
-        .map((s) => `<option value="${s.id}">${s.nama}</option>`)
-        .join("");
-      ["checkinSesi", "dashSesi", "aiSesi"].forEach((id) => {
-        document.getElementById(id).innerHTML = sesiOpts;
-      });
-
-      document.getElementById("checkinPeserta").innerHTML = (data.peserta || [])
-        .map((p) => `<option value="${p.id}">${p.nama} — ${p.kab_kota}</option>`)
-        .join("");
-
-      if (data.cached_minutes) {
-        renderMinutes(
-          document.getElementById("minutesResult"),
-          data.cached_minutes.data,
-          data.cached_minutes.fallback,
-          `Hasil tersimpan (${data.cached_minutes.waktu_wib})`
-        );
-      }
-      if (data.cached_ask) {
-        renderAsk(
-          document.getElementById("askResult"),
-          data.cached_ask.data,
-          data.cached_ask.fallback,
-          `Hasil tersimpan (${data.cached_ask.waktu_wib})`
-        );
-      }
-      await loadSummary();
-    }
-
-    async function loadSummary() {
-      const sesiId = document.getElementById("dashSesi").value || 1;
-      const s = await fetchJSON(`/api/summary?sesi_id=${sesiId}`);
-      document.getElementById("dashCount").textContent = `${s.hadir} / ${s.total}`;
-      document.getElementById("dashPct").textContent = `${s.persen}%`;
-      document.getElementById("dashThreshold").textContent = s.ambang_label;
-      const badge = document.getElementById("dashBadge");
-      badge.textContent = s.tercapai ? "Ambang Tercapai" : "Belum Tercapai";
-      badge.className = `badge ${s.tercapai ? "online" : "fallback"}`;
-
-      document.getElementById("dashTableBody").innerHTML = (s.per_kab_kota || [])
-        .map(
-          (row) => `
-          <tr>
-            <td>${row.nama}</td>
-            <td>${row.kab_kota}</td>
-            <td>${row.hadir ? "✅ Hadir" : "⏳ Belum"}</td>
-            <td>${row.waktu_wib || "-"}</td>
-          </tr>`
-        )
-        .join("");
-    }
-
-    document.getElementById("dashSesi").addEventListener("change", loadSummary);
-
-    document.getElementById("btnCheckin").addEventListener("click", async () => {
-      const pesertaId = Number(document.getElementById("checkinPeserta").value);
-      const sesiId = Number(document.getElementById("checkinSesi").value);
-      const res = await fetchJSON("/api/checkin", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ peserta_id: pesertaId, sesi_id: sesiId }),
-      });
-
-      const box = document.getElementById("checkinResult");
-      const dlHtml =
-        res.download_url && (res.status === "OK" || res.status === "DUP")
-          ? `<div><a class="download-btn" href="${res.download_url}" download>Unduh bahan (${res.materi_file})</a></div>`
-          : "";
-      box.innerHTML = `
-        <div class="alert ${res.status}">
-          <strong>[${res.status}]</strong> ${res.message}
-          ${res.waktu_wib ? `<div style="font-size:0.8rem;margin-top:4px;">Waktu: ${res.waktu_wib}</div>` : ""}
-          ${dlHtml}
-        </div>
-      `;
-      pollLed();
-      loadSummary();
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Memproses…';
+  try {
+    const res = await fetchJSON('/api/checkin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nama, kab_kota: kabKota, sesi_id: sesiId })
     });
-
-    document.getElementById("btnMinutes").addEventListener("click", async () => {
-      const btn = document.getElementById("btnMinutes");
-      btn.disabled = true;
-      btn.textContent = "Memproses...";
-      try {
-        const res = await fetchJSON("/api/generate-minutes", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            sesi_id: Number(document.getElementById("aiSesi").value),
-            catatan: document.getElementById("aiCatatan").value,
-          }),
-        });
-        renderMinutes(document.getElementById("minutesResult"), res.hasil, res.fallback, res.message);
-        pollLed();
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Buat Rekap & Evaluasi AI";
-      }
-    });
-
-    document.getElementById("btnAsk").addEventListener("click", async () => {
-      const btn = document.getElementById("btnAsk");
-      btn.disabled = true;
-      btn.textContent = "Mencari...";
-      try {
-        const res = await fetchJSON("/api/ask", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ pertanyaan: document.getElementById("askInput").value }),
-        });
-        renderAsk(document.getElementById("askResult"), res.hasil, res.fallback, res.message);
-        pollLed();
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Tanyakan";
-      }
-    });
-
-    loadBootstrap();
-    pollHealth();
+    const title = res.status === 'OK' ? 'Berhasil check-in' : res.status === 'DUP' ? 'Sudah check-in' : 'Gagal';
+    const dl = res.download_url && (res.status === 'OK' || res.status === 'DUP')
+      ? `<a class="btn btn-dl" href="${esc(res.download_url)}" download>${icon('download')}Unduh bahan — ${esc(res.materi_file)}</a>` : '';
+    const time = res.waktu_wib ? `<div class="alert-sub">${esc(res.waktu_wib)} WIB</div>` : '';
+    el('checkinResult').innerHTML = alertBox(res.status, title, res.message, time + dl);
+    if (res.status === 'OK') el('checkinNama').value = '';
     pollLed();
-    setInterval(pollHealth, 10000);
-    setInterval(pollLed, 800);
-  </script>
+    loadSummary();
+  } catch (e) {
+    el('checkinResult').innerHTML = alertBox('ERR', 'Error jaringan', e.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = CHECKIN_LABEL;
+  }
+});
+
+/* ── Render Minutes (AI) ──────────────────────────────────────── */
+function renderMinutes(container, data, fallback, message) {
+  if (!data) return;
+  const badgeHtml = fallback
+    ? `<span class="badge warn">Mode cadangan</span>`
+    : `<span class="badge ok">Gemini AI</span>`;
+  const msgHtml = message ? `<span class="badge muted">${esc(message)}</span>` : '';
+
+  const keputusan = (data.keputusan || []).map(k => `<li>${esc(k)}</li>`).join('') || '<li>-</li>';
+  const tindak = (data.tindak_lanjut || []).map(t => `
+    <div class="tl-item"><div class="tl-dot"></div>
+      <div><strong>${esc(t.tugas)}</strong>
+        <div class="tl-meta">${esc(t.penanggung_jawab)}${t.tenggat ? ' · Tenggat: ' + esc(t.tenggat) : ''}</div>
+      </div></div>`).join('') || '<div class="tl-item"><div class="tl-dot"></div><div>-</div></div>';
+
+  container.innerHTML = `
+    <div class="ai-output">
+      <div class="ai-badge-row">${badgeHtml}${msgHtml}</div>
+      <h4>Ringkasan</h4><p>${esc(data.ringkasan || '-')}</p>
+      <h4>Keputusan</h4><ul>${keputusan}</ul>
+      <h4>Tindak lanjut</h4>${tindak}
+      <h4>Evaluasi</h4><p>${esc(data.evaluasi || '-')}</p>
+      <h4>Pesan singkat</h4><p class="ai-quote">${esc(data.pesan_singkat || '-')}</p>
+    </div>`;
+}
+
+const MINUTES_LABEL = `${icon('spark')}Buat rekap &amp; evaluasi`;
+el('btnMinutes').addEventListener('click', async () => {
+  const btn = el('btnMinutes');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Memproses AI…';
+  try {
+    const res = await fetchJSON('/api/generate-minutes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sesi_id: Number(el('aiSesi').value), catatan: el('aiCatatan').value })
+    });
+    renderMinutes(el('minutesResult'), res.hasil, res.fallback, res.message);
+    pollLed();
+  } catch (e) {
+    el('minutesResult').innerHTML = alertBox('ERR', 'Error', e.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = MINUTES_LABEL;
+  }
+});
+
+/* ── Chat / Q&A ───────────────────────────────────────────────── */
+function appendChat(key, question, data, fallback, message) {
+  const history = el('chatHistory');
+  const frag = document.createDocumentFragment();
+
+  if (question) {
+    const ub = document.createElement('div');
+    ub.className = 'chat-bubble user';
+    ub.innerHTML = `<div class="chat-label">Pertanyaan</div>${esc(question)}`;
+    frag.appendChild(ub);
+  }
+  const bb = document.createElement('div');
+  bb.className = 'chat-bubble bot';
+  const badgeHtml = fallback ? `<span class="badge warn">Cadangan</span>` : `<span class="badge ok">Gemini AI</span>`;
+  const msgHtml = message ? `<span class="badge muted">${esc(message)}</span>` : '';
+  const refs = (data.bagian_dirujuk || []).map(r => `<span class="badge muted">${esc(r)}</span>`).join('');
+  bb.innerHTML = `
+    <div class="chat-label">Jawaban</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">${badgeHtml}${msgHtml}</div>
+    <p>${esc(data.jawaban || '-')}</p>
+    ${refs ? `<div class="chat-refs">Referensi: ${refs}</div>` : ''}`;
+  frag.appendChild(bb);
+  history.appendChild(frag);
+  bb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+const ASK_LABEL = `${icon('send')}Tanya`;
+el('btnAsk').addEventListener('click', async () => {
+  const btn = el('btnAsk');
+  const q = el('askInput').value.trim();
+  if (!q) return;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Mencari…';
+  el('askInput').value = '';
+  try {
+    const res = await fetchJSON('/api/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pertanyaan: q })
+    });
+    appendChat('ask-' + Date.now(), q, res.hasil, res.fallback, res.message);
+    pollLed();
+  } catch (e) {
+    el('chatHistory').insertAdjacentHTML('beforeend', alertBox('ERR', 'Gagal mengirim pertanyaan', e.message));
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = ASK_LABEL;
+  }
+});
+el('askInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); el('btnAsk').click(); }
+});
+
+/* ── Upload ───────────────────────────────────────────────────── */
+const uploadDrop = el('uploadDrop');
+uploadDrop.addEventListener('click', () => el('uploadFile').click());
+uploadDrop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el('uploadFile').click(); } });
+uploadDrop.addEventListener('dragover', e => { e.preventDefault(); uploadDrop.classList.add('dragover'); });
+uploadDrop.addEventListener('dragleave', () => uploadDrop.classList.remove('dragover'));
+uploadDrop.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadDrop.classList.remove('dragover');
+  const file = e.dataTransfer.files[0];
+  if (file) { el('uploadFile').files = e.dataTransfer.files; el('uploadFileName').textContent = file.name; }
+});
+el('uploadFile').addEventListener('change', () => {
+  const f = el('uploadFile').files[0];
+  el('uploadFileName').textContent = f ? f.name : '';
+});
+
+const UPLOAD_LABEL = `${icon('upload')}Upload materi`;
+el('btnUpload').addEventListener('click', async () => {
+  const fileInput = el('uploadFile');
+  const file = fileInput.files && fileInput.files[0];
+  const box = el('uploadResult');
+  if (!file) { box.innerHTML = alertBox('ERR', 'Belum ada berkas dipilih'); return; }
+  const btn = el('btnUpload');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>Mengunggah…';
+  try {
+    const base64 = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => { const r = String(reader.result || ''); resolve(r.includes(',') ? r.split(',')[1] : r); };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+    const res = await fetchJSON('/api/upload-material', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: adminToken, sesi_id: Number(el('uploadSesi').value), filename: file.name, content_base64: base64 })
+    });
+    if (res.auth === false) { setLoggedOut(res.message); return; }
+    box.innerHTML = alertBox(res.ok ? 'OK' : 'ERR', res.ok ? 'Berhasil' : 'Gagal', res.message);
+    if (res.ok) { fileInput.value = ''; el('uploadFileName').textContent = ''; loadDbView(); }
+  } catch (e) {
+    box.innerHTML = alertBox('ERR', 'Error jaringan', e.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = UPLOAD_LABEL;
+  }
+});
+
+/* ── Admin auth ───────────────────────────────────────────────── */
+let adminToken = '';
+try { adminToken = sessionStorage.getItem('kpdkAdminToken') || ''; } catch (_) {}
+
+function postJSON(url, body) {
+  return fetchJSON(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+}
+function setLoggedIn(token) {
+  adminToken = token;
+  try { sessionStorage.setItem('kpdkAdminToken', token); } catch (_) {}
+  el('adminLogin').style.display = 'none';
+  el('adminPanel').style.display = '';
+  loadDbView();
+}
+function setLoggedOut(message) {
+  adminToken = '';
+  try { sessionStorage.removeItem('kpdkAdminToken'); } catch (_) {}
+  el('adminPanel').style.display = 'none';
+  el('adminLogin').style.display = '';
+  el('adminPassword').value = '';
+  el('loginResult').innerHTML = message ? alertBox('ERR', message) : '';
+}
+
+el('loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const btn = el('btnLogin');
+  btn.disabled = true;
+  try {
+    const res = await postJSON('/api/admin/login', { password: el('adminPassword').value });
+    if (res.ok) { el('loginResult').innerHTML = ''; el('adminPassword').value = ''; setLoggedIn(res.token); }
+    else el('loginResult').innerHTML = alertBox('ERR', 'Gagal masuk', res.message);
+  } catch (err) {
+    el('loginResult').innerHTML = alertBox('ERR', 'Error jaringan', err.message);
+  } finally { btn.disabled = false; }
+});
+
+el('btnLogout').addEventListener('click', async () => {
+  try { await postJSON('/api/admin/logout', { token: adminToken }); } catch (_) {}
+  setLoggedOut('');
+});
+
+/* ── DB Viewer + hapus data ───────────────────────────────────── */
+const TABLE_KEYS = { 'Presensi': 'presensi', 'Peserta': 'peserta', 'Catatan panitia': 'catatan', 'Riwayat AI': 'hasil_ai' };
+
+function renderTable(title, rows) {
+  const count = rows ? rows.length : 0;
+  const key = TABLE_KEYS[title];  // tabel tanpa key (Sesi) hanya-baca
+  const head = `<div class="card-title">${esc(title)} <span class="badge muted">${count}</span></div>`;
+  if (!count) return `<div class="db-section">${head}<div class="empty">Belum ada data.</div></div>`;
+  const cols = Object.keys(rows[0]);
+  const th = cols.map(c => `<th>${esc(c)}</th>`).join('') + (key ? '<th></th>' : '');
+  const body = rows.map(r => `<tr>${cols.map(c => `<td>${esc(r[c] ?? '-')}</td>`).join('')}${
+    key ? `<td><button class="btn btn-danger btn-icon" data-del-table="${key}" data-del-id="${esc(r.id)}" aria-label="Hapus baris ${esc(r.id)}">Hapus</button></td>` : ''}</tr>`).join('');
+  return `<div class="db-section">${head}<div class="db-table-wrap"><table><thead><tr>${th}</tr></thead><tbody>${body}</tbody></table></div></div>`;
+}
+
+async function loadDbView() {
+  const container = el('dbTablesContainer');
+  container.innerHTML = '<div class="empty"><span class="spinner lg"></span></div>';
+  try {
+    const data = await postJSON('/api/admin/db-view', { token: adminToken });
+    if (data.auth === false) { setLoggedOut(data.message); return; }
+    el('dbPathLabel').textContent = data.db_path || '';
+    const t = data.tables || {};
+    container.innerHTML = [
+      renderTable('Sesi', t.sesi),
+      renderTable('Presensi', t.presensi),
+      renderTable('Peserta', t.peserta),
+      renderTable('Catatan panitia', t.catatan),
+      renderTable('Riwayat AI', t.hasil_ai),
+    ].join('');
+  } catch (e) {
+    container.innerHTML = alertBox('ERR', 'Gagal memuat database', e.message);
+  }
+}
+el('btnRefreshDb').addEventListener('click', loadDbView);
+
+async function adminAction(url, body, okMessage) {
+  const box = el('adminResult');
+  try {
+    const res = await postJSON(url, { token: adminToken, ...body });
+    if (res.auth === false) { setLoggedOut(res.message); return; }
+    box.innerHTML = alertBox(res.ok ? 'OK' : 'ERR', res.ok ? okMessage : 'Gagal', res.message);
+    loadDbView();
+    loadSummary();
+    pollLed();
+  } catch (e) {
+    box.innerHTML = alertBox('ERR', 'Error jaringan', e.message);
+  }
+}
+
+el('dbTablesContainer').addEventListener('click', e => {
+  const b = e.target.closest('[data-del-table]');
+  if (!b) return;
+  const table = b.dataset.delTable;
+  const extra = table === 'peserta' ? ' Presensi peserta ini juga ikut terhapus.' : '';
+  if (!confirm(`Hapus baris #${b.dataset.delId} dari tabel ${table}?${extra}`)) return;
+  adminAction('/api/admin/delete', { table, id: Number(b.dataset.delId) }, 'Data dihapus');
+});
+
+document.querySelectorAll('[data-reset]').forEach(b => b.addEventListener('click', () => {
+  const scope = b.dataset.reset;
+  const msg = scope === 'all'
+    ? 'Reset SEMUA data (presensi, peserta, catatan, riwayat AI)? Tidak bisa dibatalkan.'
+    : 'Kosongkan seluruh presensi? Tidak bisa dibatalkan.';
+  if (!confirm(msg)) return;
+  adminAction('/api/admin/reset', { scope }, 'Reset selesai');
+}));
+
+/* ── Sesi aktif ───────────────────────────────────────────────── */
+el('btnActiveSesi').addEventListener('click', async () => {
+  const btn = el('btnActiveSesi');
+  btn.disabled = true;
+  try {
+    const res = await postJSON('/api/admin/active-session', { token: adminToken, sesi_id: Number(el('activeSesi').value) });
+    if (res.auth === false) { setLoggedOut(res.message); return; }
+    el('activeSesiResult').innerHTML = alertBox(res.ok ? 'OK' : 'ERR', res.ok ? 'Sesi aktif diubah' : 'Gagal', res.message);
+    if (res.ok) {
+      ['checkinSesi', 'dashSesi', 'aiSesi'].forEach(id => { el(id).value = res.sesi_aktif; });
+      loadSummary();
+      pollLed();
+    }
+  } catch (e) {
+    el('activeSesiResult').innerHTML = alertBox('ERR', 'Error jaringan', e.message);
+  } finally { btn.disabled = false; }
+});
+
+/* ── IP board di matrix ───────────────────────────────────────── */
+el('btnShowIp').addEventListener('click', async () => {
+  const btn = el('btnShowIp');
+  btn.disabled = true;
+  try {
+    const res = await postJSON('/api/show-ip', {});
+    el('ipResult').textContent = res.message || '';
+  } catch (e) {
+    el('ipResult').textContent = 'Gagal: ' + e.message;
+  } finally { btn.disabled = false; }
+});
+// Beri tahu board alamat yang kamu pakai (IPv4 saja; nama .local diabaikan oleh server)
+postJSON('/api/ip-hint', { host: location.hostname, port: location.port }).then(pollHealth).catch(() => {});
+
+/* ── Init ─────────────────────────────────────────────────────── */
+if (adminToken) setLoggedIn(adminToken);
+loadBootstrap();
+pollHealth();
+pollLed();
+setInterval(pollHealth, 10000);
+setInterval(pollLed, 800);
+
+})();
+</script>
 </body>
 </html>

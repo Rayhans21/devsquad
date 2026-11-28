@@ -1,8 +1,7 @@
-# VERIFY ON BOARD: Confirm App Lab manifest schema against arduino/app-bricks-examples
 name: "KPDK Terminal"
+icon: "🏕️"
 description: "KPDK Daerah Riau 2027 Attendance, Material Distribution & AI Evaluation Terminal"
 ports:
-  - 7000
+  - 8000
 bricks:
-  - arduino:web_ui: {}
-icon: "🏕️"
+  - arduino:web_ui

@@ -35,7 +35,7 @@ Leadership courses and Scout camps (*Kursus Pengelola Dewan Kerja / KPDK*) in Ri
 
 1. **Structured Daily Minutes (`POST /api/generate-minutes`):** Sends SQLite session attendance summary and organizer notes to `google-genai` using `response_mime_type="application/json"` and a Pydantic schema (`ringkasan`, `keputusan`, `tindak_lanjut`, `evaluasi`, `pesan_singkat`).
 2. **Grounded Material Q&A (`POST /api/ask`):** Passes `python/docs/materi_kpdk.txt` in-prompt and requires Gemini to cite referenced section names/numbers (`bagian_dirujuk`) and refuse to answer if the topic is absent from the document.
-3. **Model Fallback & Offline Resilience:** Sequentially tries `GEMINI_MODEL`, `gemini-2.5-flash`, `gemini-flash-latest`, and `gemini-2.5-flash-lite` (20s timeout, 1 retry). A cached `HEAD` check to `generativelanguage.googleapis.com` (2s timeout, 10s cache) routes offline requests directly to a template-based fallback (`fallback: true`).
+3. **Model Fallback & Offline Resilience:** Sequentially tries `GEMINI_MODEL`, `gemini-3.8-flash`, `gemini-3.5-flash`, and `gemini-3.5-flash-lite` (20s timeout, 1 retry). A cached `HEAD` check to `generativelanguage.googleapis.com` (2s timeout, 10s cache) routes offline requests directly to a template-based fallback (`fallback: true`).
 
 ## Running on a Laptop (Mock Mode)
 

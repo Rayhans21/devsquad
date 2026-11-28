@@ -13,13 +13,26 @@ from pydantic import BaseModel, Field
 
 OFFLINE_MESSAGE = "Offline: hasil dibuat tanpa Gemini. Sambungkan internet lalu coba lagi."
 DEFAULT_MODELS = [
-    "gemini-2.5-flash",
-    "gemini-flash-latest",
-    "gemini-2.5-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
 ]
 
 _online_cache: dict[str, Any] = {"checked_at": 0.0, "online": False}
 _selected_model_name: Optional[str] = None
+_last_error: Optional[str] = None  # alasan kegagalan Gemini terakhir (untuk UI/diagnosis)
+_FATAL_MARKERS = ("api key", "api_key", "permission_denied", "unauthenticated", "401", "403")
+
+
+def get_last_error() -> Optional[str]:
+    return _last_error
+
+
+def _fallback_message() -> str:
+    """Pesan jujur: bedakan offline sungguhan dari galat Gemini."""
+    if _last_error:
+        return f"Gemini gagal ({_last_error}). Memakai jawaban cadangan."
+    return OFFLINE_MESSAGE
 
 
 class TindakLanjutItem(BaseModel):
@@ -93,11 +106,16 @@ def check_online(force: bool = False) -> bool:
 
 def _call_gemini_json(prompt: str, schema: type[BaseModel]) -> Optional[dict[str, Any]]:
     """Try candidate models in sequence with 20s timeout and 1 retry."""
-    global _selected_model_name
+    global _selected_model_name, _last_error
 
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    if not api_key or not check_online():
+    if not api_key:
+        _last_error = "GEMINI_API_KEY kosong di .env"
         return None
+    if not check_online():
+        _last_error = None  # benar-benar offline -> pakai pesan offline biasa
+        return None
+    _last_error = None
 
     client = genai.Client(
         api_key=api_key,
@@ -119,8 +137,15 @@ def _call_gemini_json(prompt: str, schema: type[BaseModel]) -> Optional[dict[str
                 if response.text:
                     parsed = json.loads(response.text)
                     _selected_model_name = model_name
+                    _last_error = None
                     return parsed
-            except Exception:
+                _last_error = f"{model_name}: respons kosong"
+            except Exception as exc:
+                detail = " ".join(str(exc).split())[:240]
+                _last_error = f"{model_name}: {type(exc).__name__}: {detail}"
+                print(f"[gemini] {_last_error}", flush=True)
+                if any(m in detail.lower() for m in _FATAL_MARKERS):
+                    return None  # kunci/izin salah: model lain tidak akan membantu
                 if attempt == 0:
                     time.sleep(0.3)
                 continue
@@ -224,7 +249,7 @@ def generate_minutes(
         absen_districts=absen_districts,
         catatan_list=catatan_list,
     )
-    return fallback_result, True, OFFLINE_MESSAGE
+    return fallback_result, True, _fallback_message()
 
 
 def ask_material(pertanyaan: str, materi_text: str) -> tuple[dict[str, Any], bool, Optional[str]]:
@@ -246,11 +271,11 @@ def ask_material(pertanyaan: str, materi_text: str) -> tuple[dict[str, Any], boo
 
     fallback_result = {
         "jawaban": (
-            f"{OFFLINE_MESSAGE} "
+            f"{_fallback_message()} "
             "Sebagai rujukan sementara, silakan periksa langsung bagian bernomor (1-5) "
             "pada berkas materi KPDK yang tersedia."
         ),
         "bagian_dirujuk": ["Mode Cadangan (Dokumen Lokal)"],
         "ditemukan": False,
     }
-    return fallback_result, True, OFFLINE_MESSAGE
+    return fallback_result, True, _fallback_message()
