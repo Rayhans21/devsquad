@@ -62,7 +62,7 @@ Open `http://localhost:8000` in your browser.
 1. Open **Arduino App Lab** and import this project folder (`app.yaml`, `sketch/sketch.ino`, and `python/`).
 2. Copy `.env.example` to `.env` on the board if you want to enable `GEMINI_API_KEY`.
 3. Upload/run the project from App Lab (`python/main.py` uses `WebUI` and `App.run()`, and `sketch/sketch.ino` registers `Bridge.provide("draw", ...)`).
-4. Note: Board-specific App Lab / Bridge / `Arduino_LED_Matrix` lines are marked `VERIFY ON BOARD` for final on-hardware verification.
+4. Note: Board-specific App Lab / Bridge / `Arduino_LED_Matrix` lines (still marked `VERIFY ON BOARD` in code comments) were verified on an Arduino UNO Q during the live demo at MLH Hack Days in Pekanbaru.
 
 ## Network Setup Tips
 
@@ -73,7 +73,7 @@ Open `http://localhost:8000` in your browser.
 
 - **Simulated Data:** All 12 Riau regency/city participants (`Peserta 01`–`Peserta 12`), 3 sessions, threshold (`MIN_ATTENDANCE_PERCENT=75`), and `materi_kpdk.txt` are simulated placeholders.
 - **Offline vs. Online:** Attendance check-in, virtual/hardware LED updates, and session material downloads work fully offline; Gemini AI summaries and Q&A require internet connectivity (otherwise template fallback is used).
-- **Not Field-Tested:** Verified in laptop mock mode; on-board Arduino App Lab execution is pending hardware verification (`VERIFY ON BOARD`).
+- **Tested on Hardware:** Verified in laptop mock mode and on an Arduino UNO Q during the live demo at MLH Hack Days in Pekanbaru (3rd place). Not yet used in a full KPDK course.
 
 ## AI Disclosure
 
